@@ -1,0 +1,58 @@
+// First library example — demonstrates how to structure a reusable library
+// and consume it from application code.
+//
+// Library layout (mathlib/):
+//   module.first           entry point — re-exports all sub-modules
+//   Primes.first           prime number utilities
+//   Stats.first            descriptive statistics
+//   Combinatorics.first    counting: factorial, gcd, lcm, choose, fibonacci
+//
+// A consumer has two options:
+//
+//   Option A — import the whole library:
+//     import * "mathlib"
+//
+//   Option B — import only the sub-module you need:
+//     import * "mathlib/Primes"
+//
+// Compile from the project root (directory that contains main.first and mathlib/):
+//   firstc main.first --lib-path <stdlib> -o demo
+import "Prelude"
+import * "mathlib/Primes"
+import * "mathlib/Stats"
+import * "mathlib/Combinatorics"
+
+export interaction main() -> Unit {
+  println("=== mathlib demo ===");
+  println("");
+
+  // --- Primes ---
+  println("-- Primes --");
+  println("isPrime(2):  " + match isPrime(2)  { true => "true", false => "false" });
+  println("isPrime(17): " + match isPrime(17) { true => "true", false => "false" });
+  println("isPrime(18): " + match isPrime(18) { true => "true", false => "false" });
+  println("nextPrime(10): " + intToString(nextPrime(10)));
+  println("primes up to 30: " + intToString(primeCount(30)) + " primes");
+  println("");
+
+  // --- Stats ---
+  println("-- Stats --");
+  let data = [4, 7, 2, 9, 1, 5, 8, 3, 6];
+  println("data: [4,7,2,9,1,5,8,3,6]");
+  println("sum:      " + intToString(sum(data)));
+  println("mean:     " + intToString(mean(data)));
+  println("min:      " + intToString(minVal(data)));
+  println("max:      " + intToString(maxVal(data)));
+  println("range:    " + intToString(dataRange(data)));
+  println("variance: " + intToString(variance(data)));
+  println("");
+
+  // --- Combinatorics ---
+  println("-- Combinatorics --");
+  println("5! = " + intToString(factorial(5)));
+  println("gcd(48, 18) = " + intToString(gcd(48, 18)));
+  println("lcm(4, 6) = " + intToString(lcm(4, 6)));
+  println("C(10,3) = " + intToString(choose(10, 3)));
+  println("P(5,2) = " + intToString(permutations(5, 2)));
+  println("fib(10) = " + intToString(fibonacci(10)));
+}

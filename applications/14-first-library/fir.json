@@ -1,0 +1,1 @@
+{"name": "14-first-library", "main": "main.first", "note": "compile with: firstc main.first --lib-path <stdlib> --lib-path . -o demo"}

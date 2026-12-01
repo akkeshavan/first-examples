@@ -1,0 +1,39 @@
+// src/Math.first — pure integer math utilities
+// All functions use only built-in types (Int, Bool, Array<Int>).
+module src/Math;
+import "Prelude"
+
+export function gcdHelper(a: Int, b: Int) -> Int {
+  return if (b == 0) { a } else { gcdHelper(b, a % b) };
+}
+
+export function gcd(a: Int, b: Int) -> Int {
+  return if (a < 0) { gcdHelper(-a, b) } else { gcdHelper(a, b) };
+}
+
+export function lcm(a: Int, b: Int) -> Int {
+  return if (a == 0 || b == 0) { 0 } else { (a / gcd(a, b)) * b };
+}
+
+export function power(base: Int, exp: Int) -> Int {
+  return if (exp == 0) { 1 }
+         else if (exp % 2 == 0) {
+           let half = power(base, exp / 2);
+           half * half
+         }
+         else { base * power(base, exp - 1) };
+}
+
+export function checkDivisor(n: Int, d: Int) -> Bool {
+  return if (d * d > n) { true }
+         else if (n % d == 0) { false }
+         else { checkDivisor(n, d + 1) };
+}
+
+export function isPrime(n: Int) -> Bool {
+  return if (n < 2) { false } else { checkDivisor(n, 2) };
+}
+
+export function absVal(n: Int) -> Int {
+  return if (n < 0) { -n } else { n };
+}

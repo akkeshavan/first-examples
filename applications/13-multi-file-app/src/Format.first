@@ -1,0 +1,37 @@
+// src/Format.first — string/number formatting utilities
+module src/Format;
+import "Prelude"
+
+export function padLeft(s: String, width: Int, ch: String) -> String {
+  return if (width <= 0) { s }
+         else { padLeftHelper(s, width, ch) };
+}
+
+export function padLeftHelper(s: String, remaining: Int, ch: String) -> String {
+  return if (remaining <= 0) { s }
+         else { padLeftHelper(ch + s, remaining - 1, ch) };
+}
+
+export function repeatStr(s: String, n: Int) -> String {
+  return if (n <= 0) { "" }
+         else { s + repeatStr(s, n - 1) };
+}
+
+export function formatInt(n: Int, width: Int) -> String {
+  let s = intToString(n);
+  let pad = width - arrayLength([s]);
+  return if (pad <= 0) { s }
+         else { padLeftHelper(s, pad, " ") };
+}
+
+export function barChart(value: Int, maxVal: Int, width: Int) -> String {
+  return if (maxVal == 0) { repeatStr(".", width) }
+         else {
+           let filled = value * width / maxVal;
+           repeatStr("#", filled) + repeatStr(".", width - filled)
+         };
+}
+
+export function divider(width: Int) -> String {
+  return repeatStr("-", width);
+}

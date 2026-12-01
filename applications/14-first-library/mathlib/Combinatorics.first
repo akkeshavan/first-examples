@@ -1,0 +1,39 @@
+// mathlib/Combinatorics.first — counting and combinatorics
+module mathlib/Combinatorics;
+import "Prelude"
+
+export function factorial(n: Int) -> Int {
+  return if (n <= 1) { 1 }
+         else { n * factorial(n - 1) };
+}
+
+export function gcdHelper(a: Int, b: Int) -> Int {
+  return if (b == 0) { a }
+         else { gcdHelper(b, a % b) };
+}
+
+export function gcd(a: Int, b: Int) -> Int {
+  return if (a < 0) { gcdHelper(-a, b) }
+         else { gcdHelper(a, b) };
+}
+
+export function lcm(a: Int, b: Int) -> Int {
+  return if (a == 0 || b == 0) { 0 }
+         else { (a / gcd(a, b)) * b };
+}
+
+export function choose(n: Int, k: Int) -> Int {
+  return if (k == 0 || k == n) { 1 }
+         else if (k > n) { 0 }
+         else { choose(n - 1, k - 1) + choose(n - 1, k) };
+}
+
+export function permutations(n: Int, k: Int) -> Int {
+  return if (k > n) { 0 }
+         else { factorial(n) / factorial(n - k) };
+}
+
+export function fibonacci(n: Int) -> Int {
+  return if (n <= 1) { n }
+         else { fibonacci(n - 1) + fibonacci(n - 2) };
+}

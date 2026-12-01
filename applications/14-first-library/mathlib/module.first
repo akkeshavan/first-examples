@@ -1,0 +1,14 @@
+// mathlib/module.first — library entry point
+// Importing "mathlib" loads this file. It re-exports all three sub-modules
+// so consumers can write `import * "mathlib"` to get everything at once,
+// or import sub-modules individually for a narrower scope.
+//
+// Sub-module layout:
+//   mathlib/Primes.first        isPrime, nextPrime, primesUpTo, primeCount
+//   mathlib/Stats.first         sum, mean, minVal, maxVal, range, variance
+//   mathlib/Combinatorics.first factorial, gcd, lcm, choose, permutations, fibonacci
+module mathlib;
+import "Prelude"
+import * "mathlib/Primes"
+import * "mathlib/Stats"
+import * "mathlib/Combinatorics"

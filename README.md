@@ -22,6 +22,8 @@ Real programs that demonstrate First's functional programming features.
 | 10 | [red-black-tree](applications/10-red-black-tree/) | balanced BST, complex ADT with invariants |
 | 11 | [state-machine](applications/11-state-machine/) | algebraic state, transition functions |
 | 12 | [chat-server](applications/12-chat-server/) | simulation loop, Array as message queue |
+| 13 | [multi-file-app](applications/13-multi-file-app/) | multi-file project with `src/` subfolders; `module src/X;` declarations |
+| 14 | [first-library](applications/14-first-library/) | reusable `mathlib/` library with sub-modules and a `module.first` entry point |
 
 ## Theorems
 
@@ -54,11 +56,18 @@ firstc applications/01-fizzbuzz/main.first -o fizzbuzz
 ./fizzbuzz
 ```
 
-Or use `fir` (the build tool) from inside an example directory:
+Multi-file examples (13, 14) need an extra `--lib-path` pointing at the project root so the compiler can find subfolder modules:
 
 ```sh
-cd applications/01-fizzbuzz
-fir run
+# single-file examples
+firstc applications/01-fizzbuzz/main.first -o fizzbuzz
+
+# multi-file examples — pass the project directory as an extra lib-path
+cd applications/13-multi-file-app
+firstc main.first --lib-path <stdlib> --lib-path . -o report
+
+cd applications/14-first-library
+firstc main.first --lib-path <stdlib> --lib-path . -o demo
 ```
 
 ## License

@@ -1,0 +1,41 @@
+// mathlib/Primes.first — prime number utilities
+module mathlib/Primes;
+import "Prelude"
+
+export function checkDivisor(n: Int, d: Int) -> Bool {
+  return if (d * d > n) { true }
+         else if (n % d == 0) { false }
+         else { checkDivisor(n, d + 1) };
+}
+
+export function isPrime(n: Int) -> Bool {
+  return if (n < 2) { false }
+         else { checkDivisor(n, 2) };
+}
+
+export function nextPrime(n: Int) -> Int {
+  return if (isPrime(n + 1)) { n + 1 }
+         else { nextPrime(n + 1) };
+}
+
+export function collectPrimesHelper(limit: Int, candidate: Int, acc: Array<Int>) -> Array<Int> {
+  return if (candidate > limit) { acc }
+         else if (isPrime(candidate)) {
+           let next = match insertAt(acc, candidate, arrayLength(acc)) {
+             Some(a) => a, None => acc
+           };
+           collectPrimesHelper(limit, candidate + 1, next)
+         }
+         else { collectPrimesHelper(limit, candidate + 1, acc) };
+}
+
+export function primesUpTo(limit: Int) -> Array<Int> {
+  let zero: Int = 0;
+  let seed: Array<Int> = [zero];
+  let empty = match deleteAt(seed, 0) { Some(a) => a, None => seed };
+  return collectPrimesHelper(limit, 2, empty);
+}
+
+export function primeCount(limit: Int) -> Int {
+  return arrayLength(primesUpTo(limit));
+}

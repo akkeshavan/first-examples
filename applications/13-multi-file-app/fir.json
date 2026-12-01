@@ -1,0 +1,1 @@
+{"name": "13-multi-file-app", "main": "main.first", "note": "compile with: firstc main.first --lib-path <stdlib> --lib-path . -o report"}

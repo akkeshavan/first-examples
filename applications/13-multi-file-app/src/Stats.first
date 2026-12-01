@@ -1,0 +1,59 @@
+// src/Stats.first — descriptive statistics on Array<Int>
+module src/Stats;
+import "Prelude"
+
+export function sumHelper(arr: Array<Int>, i: Int, acc: Int) -> Int {
+  return if (i >= arrayLength(arr)) { acc }
+         else { sumHelper(arr, i + 1, acc + arr[i]) };
+}
+
+export function sum(arr: Array<Int>) -> Int {
+  return sumHelper(arr, 0, 0);
+}
+
+export function mean(arr: Array<Int>) -> Int {
+  return if (arrayLength(arr) == 0) { 0 }
+         else { sum(arr) / arrayLength(arr) };
+}
+
+export function minHelper(arr: Array<Int>, i: Int, cur: Int) -> Int {
+  return if (i >= arrayLength(arr)) { cur }
+         else {
+           let v = arr[i];
+           minHelper(arr, i + 1, if (v < cur) { v } else { cur })
+         };
+}
+
+export function maxHelper(arr: Array<Int>, i: Int, cur: Int) -> Int {
+  return if (i >= arrayLength(arr)) { cur }
+         else {
+           let v = arr[i];
+           maxHelper(arr, i + 1, if (v > cur) { v } else { cur })
+         };
+}
+
+export function minVal(arr: Array<Int>) -> Int {
+  return if (arrayLength(arr) == 0) { 0 }
+         else { minHelper(arr, 1, arr[0]) };
+}
+
+export function maxVal(arr: Array<Int>) -> Int {
+  return if (arrayLength(arr) == 0) { 0 }
+         else { maxHelper(arr, 1, arr[0]) };
+}
+
+export function varianceHelper(arr: Array<Int>, mu: Int, i: Int, acc: Int) -> Int {
+  return if (i >= arrayLength(arr)) { acc }
+         else {
+           let diff = arr[i] - mu;
+           varianceHelper(arr, mu, i + 1, acc + diff * diff)
+         };
+}
+
+export function variance(arr: Array<Int>) -> Int {
+  return if (arrayLength(arr) == 0) { 0 }
+         else {
+           let mu = mean(arr);
+           varianceHelper(arr, mu, 0, 0) / arrayLength(arr)
+         };
+}
