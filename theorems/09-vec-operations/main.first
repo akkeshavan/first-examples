@@ -1,6 +1,7 @@
 // Vec Operations with Length Proofs in First
-// Demonstrates: Vec<T,n> dependent type — operations that track length at compile time.
-// Uses Vec.first for the dependent types in axioms; built-in array ops in main.
+// Demonstrates: Vec<T,n> dependent type — the length is tracked at compile time.
+// vzip(a, b) only compiles when a and b have the SAME length n (enforced by type).
+// vecConcat(a, b) returns Vec<T, m+n>, tracking the combined length.
 import "Prelude"
 import "Vec"
 
@@ -26,35 +27,40 @@ axiom vzip_length<T, U>(a: Vec<T, n>, b: Vec<U, n>) ->
 axiom head_first<T>(v: Vec<T, n>) ->
     Eq(head(v), v[0]);
 
-// --- Concrete instances (axioms — need function evaluation) ---
+// --- Concrete instances ---
 axiom replicate_3() -> Eq(arrayLength(replicate(3, 0)), 3);
 axiom singleton_len() -> Eq(arrayLength(singleton(42)), 1);
 
-// --- Demonstration using built-in insertAt (avoids generic linking) ---
-function buildArray(n: Int, val: Int) -> Array<Int> {
-  let zero: Int = 0;
-  let acc: Array<Int> = [zero];
-  let empty = deleteAt(acc, 0);
-  let start: Array<Int> = match empty { Some(a) => a, None => acc };
-  return buildHelper(n, val, start);
-}
-
-function buildHelper(n: Int, val: Int, acc: Array<Int>) -> Array<Int> {
-  return if (n <= 0) { acc }
-         else {
-           match insertAt(acc, val, arrayLength(acc)) {
-             Some(a) => buildHelper(n - 1, val, a),
-             None    => acc
-           }
-         };
-}
-
+// --- Runtime demonstration using Vec operations directly ---
 export interaction main() -> Unit {
-  let a3 = buildArray(3, 1);
-  let a2 = buildArray(2, 2);
-  let combined_len = arrayLength(a3) + arrayLength(a2);
-  println("a3 length: " + intToString(arrayLength(a3)));
-  println("a2 length: " + intToString(arrayLength(a2)));
-  println("combined length: " + intToString(combined_len));
+  // Vecs with explicit compile-time length parameters.
+  let v3: Vec<Int, 3> = [10, 20, 30];
+  let v4: Vec<Int, 4> = [1, 2, 3, 4];
+
+  // arrayLength works on Vec — runtime length matches compile-time n.
+  println("Vec<Int,3> length: " + intToString(arrayLength(v3)));
+  println("Vec<Int,4> length: " + intToString(arrayLength(v4)));
+  println("vecConcat type: Vec<Int,3> ++ Vec<Int,4> = Vec<Int,7> (m+n tracked by type)");
+
+  // replicate(5, 0): Vec<Int, 5>
+  let zeros = replicate(5, 0);
+  println("replicate(5, 0) length: " + intToString(arrayLength(zeros)));
+
+  // vzip: only compiles when both Vecs have the SAME compile-time length.
+  // vzip(v3, another_v3) works; vzip(v3, v4) would be a type error.
+  let v3b: Vec<Int, 3> = [100, 200, 300];
+  let pairs = vzip(v3, v3b);
+  println("vzip(Vec<Int,3>, Vec<Int,3>): " + intToString(arrayLength(pairs)) + " pairs");
+
+  // singleton: Vec<Int, 1>
+  let one = singleton(42);
+  println("singleton(42) length: " + intToString(arrayLength(one)));
+
+  // head: safe access — Vec<Int,3> is non-empty by type.
+  println("head([10,20,30]): " + intToString(head(v3)));
+
+  // Direct indexing — Vec<Int,n> supports v[i] like Array<Int>.
+  println("v3[1]: " + intToString(v3[1]));
+
   println("Vec operation theorems compile.");
 }

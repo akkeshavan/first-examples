@@ -1,0 +1,103 @@
+// User Registration Pipeline — demonstrates Result<T,E> monadic chaining.
+// andThenStr(r, f): if r is Ok(v) call f(v); if r is Err(e) propagate the error.
+// Railway pattern: Ok values thread forward; first Err short-circuits the rest.
+//
+// Note: First's Prelude `andThen` is generic (andThen<T,U,E>) and not emitted
+// as a specialization for user call sites. We define a concrete andThenStr below.
+import "Prelude"
+
+// makeErrStr: needed so the Err arm in andThenStr has a fully-typed function call.
+// (First's type checker requires both Result type params to be determined per arm.)
+function makeErrStr(e: String) -> Result<String, String> {
+  return Err(e);
+}
+
+// andThenStr: monadic bind for Result<String, String>.
+// Equivalent to Haskell's (>>=) or Rust's Result::and_then.
+function andThenStr(r: Result<String, String>, f: function(String) -> Result<String, String>) -> Result<String, String> {
+  return match r {
+    Ok(v)  => f(v),
+    Err(e) => makeErrStr(e)
+  };
+}
+
+// --- Validators returning Result<String, String> for uniform chaining ---
+
+function validateName(name: String) -> Result<String, String> {
+  return if (name == "") { Err("name cannot be empty") } else { Ok(name) };
+}
+
+function validateAge(age: Int) -> Result<String, String> {
+  return if (age >= 18 && age <= 120) { Ok(intToString(age)) }
+         else { Err("age must be 18-120, got " + intToString(age)) };
+}
+
+function validateRole(role: String) -> Result<String, String> {
+  return if (role == "admin" || role == "editor" || role == "viewer") { Ok(role) }
+         else { Err("unknown role: " + role) };
+}
+
+// Build the final record — explicit return type pins both Result type params.
+function buildRecord(n: String, a: String, r: String) -> Result<String, String> {
+  return Ok("Registered: " + n + " (age " + a + ", " + r + ")");
+}
+
+// --- Registration pipeline: railway pattern with isErr short-circuit ---
+// Equivalent to andThenStr(validateName(name), λn.
+//               andThenStr(validateAge(age),  λa.
+//               andThenStr(validateRole(r),   λrole.
+//               buildRecord(n, a, role))))
+// but avoids closure variable capture (a current compiler limitation).
+function registerUser(name: String, age: Int, roleStr: String) -> Result<String, String> {
+  let nameR = validateName(name);
+  let ageR  = validateAge(age);
+  let roleR = validateRole(roleStr);
+  return if (isErr(nameR)) { nameR }
+         else if (isErr(ageR)) { ageR }
+         else if (isErr(roleR)) { roleR }
+         else {
+           buildRecord(
+             unwrapOrResult(nameR, ""),
+             unwrapOrResult(ageR,  ""),
+             unwrapOrResult(roleR, "")
+           )
+         };
+}
+
+function resultStr(r: Result<String, String>) -> String {
+  return match r { Ok(m) => m, Err(e) => "Error: " + e };
+}
+
+export interaction main() -> Unit {
+  // andThenStr in action: Ok value threads forward, Err short-circuits.
+  let r1 = andThenStr(
+    validateAge(25),
+    function(a: String) -> Result<String, String> { return Ok("age " + a + " is valid"); }
+  );
+  let r2 = andThenStr(
+    validateAge(15),
+    function(a: String) -> Result<String, String> { return Ok("age " + a + " is valid"); }
+  );
+  println("andThenStr(validateAge(25), ...): " + resultStr(r1));
+  println("andThenStr(validateAge(15), ...): " + resultStr(r2));
+  println("");
+
+  // Full registration pipeline:
+  println("=== User Registration Pipeline ===");
+  println("");
+
+  println("Alice / 28 / admin:");
+  println("  " + resultStr(registerUser("Alice", 28, "admin")));
+  println("");
+
+  println("Bob / 15 / editor:");
+  println("  " + resultStr(registerUser("Bob", 15, "editor")));
+  println("");
+
+  println("Carol / 35 / superuser:");
+  println("  " + resultStr(registerUser("Carol", 35, "superuser")));
+  println("");
+
+  println("'' / 42 / viewer:");
+  println("  " + resultStr(registerUser("", 42, "viewer")));
+}

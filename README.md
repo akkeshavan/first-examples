@@ -12,7 +12,7 @@ Real programs that demonstrate First's functional programming features.
 |---|---------|-------------|
 | 01 | [fizzbuzz](applications/01-fizzbuzz/) | if-else expressions, string formatting, for loops |
 | 02 | [factorial-fibonacci](applications/02-factorial-fibonacci/) | recursion, pattern matching on Int |
-| 03 | [safe-sorted-array](applications/03-safe-sorted-array/) | refinement types, insertion sort, Array |
+| 03 | [safe-sorted-array](applications/03-safe-sorted-array/) | refinement types (`{{ n: Int where n >= 0 && n <= 100 }}`), insertion sort, compile-time bound checking |
 | 04 | [expression-evaluator](applications/04-expression-evaluator/) | ADTs, recursive evaluation, match expressions |
 | 05 | [json-parser](applications/05-json-parser/) | string parsing, nested ADTs, Option |
 | 06 | [cli-todo](applications/06-cli-todo/) | mutable state via functional update, Array operations |
@@ -24,6 +24,9 @@ Real programs that demonstrate First's functional programming features.
 | 12 | [chat-server](applications/12-chat-server/) | simulation loop, Array as message queue |
 | 13 | [multi-file-app](applications/13-multi-file-app/) | multi-file project with `src/` subfolders; `module src/X;` declarations |
 | 14 | [first-library](applications/14-first-library/) | reusable `mathlib/` library with sub-modules and a `module.first` entry point |
+| 15 | [refinement-loan](applications/15-refinement-loan/) | refinement types for financial invariants: `Principal`, `AnnualRate`, `LoanTerm` with Z3-verified bounds |
+| 16 | [vec-recommendation](applications/16-vec-recommendation/) | `Vec<Int, n>` dependent types: dot product enforces same-dimension vectors at compile time |
+| 17 | [result-pipeline](applications/17-result-pipeline/) | `Result<T,E>` railway pattern: `andThenStr`, validator chaining, `isErr`/`unwrapOrResult` |
 
 ## Theorems
 
@@ -36,10 +39,10 @@ Formal specifications and proofs using First's built-in `axiom` and `theorem` co
 | 03 | [fizzbuzz-spec](theorems/03-fizzbuzz-spec/) | formal spec of a program, divisibility axioms |
 | 04 | [insertion-sort](theorems/04-insertion-sort/) | SortedList invariant, insert preserves sorting |
 | 05 | [option-monad-laws](theorems/05-option-monad-laws/) | monad left/right identity, associativity |
-| 06 | [functor-laws](theorems/06-functor-laws/) | Option and List functor identity and composition |
+| 06 | [functor-laws](theorems/06-functor-laws/) | functor identity and composition laws as axioms for concrete types Option and List (not higher-kinded) |
 | 07 | [binary-search-correctness](theorems/07-binary-search-correctness/) | correctness and completeness of binary search |
 | 08 | [pigeonhole](theorems/08-pigeonhole/) | pigeonhole principle via counting |
-| 09 | [vec-operations](theorems/09-vec-operations/) | Vec dependent type, length-preserving operations |
+| 09 | [vec-operations](theorems/09-vec-operations/) | `Vec<T,n>` dependent type: length tracked in type, axioms for `vecConcat`, `vzip`, `replicate`, `head` |
 | 10 | [cantors-theorem](theorems/10-cantors-theorem/) | set predicates, Cantor diagonal argument |
 | 11 | [matrix-associativity](theorems/11-matrix-associativity/) | 2x2 matrix ring laws, associativity, distributivity |
 | 12 | [parser-roundtrip](theorems/12-parser-roundtrip/) | parse/format roundtrip property, format injectivity |

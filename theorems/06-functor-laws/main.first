@@ -1,5 +1,9 @@
 // Functor Laws for Option and List in First
-// Demonstrates: higher-kinded abstraction via functor laws encoded as axioms.
+// Demonstrates: higher-order functions (functions as first-class values) and
+// functor identity / composition laws stated as axioms for concrete types.
+// Note: First does not have higher-kinded types — there is no way to abstract
+// over a type constructor F[_] and write `axiom functor_id<F[_], A>(fa: F<A>)`.
+// The laws below are stated separately for Option<A> and List<A>.
 import "Prelude"
 
 type List<T> = Nil | Cons(T, List<T>);

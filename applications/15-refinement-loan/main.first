@@ -1,0 +1,55 @@
+// Loan Calculator — demonstrates refinement types for financial invariants.
+// Three custom refinement types ensure valid inputs at compile time:
+//   Principal:  loan amount > 0
+//   AnnualRate: interest rate in [0, 100]
+//   LoanTerm:   duration in years [1, 30]
+// Invalid literals (e.g. negative principal, rate > 100) are rejected by Z3
+// at compile time — no runtime guard needed.
+import "Prelude"
+
+// Custom refinement types — Z3-verified against their predicates for literal values.
+type Principal  = {{ n: Int where n > 0 }};
+type AnnualRate = {{ n: Int where n >= 0 && n <= 100 }};
+type LoanTerm   = {{ n: Int where n >= 1 && n <= 30 }};
+
+// Simplified amortization (integer arithmetic):
+//   total interest = principal * annualRate * termYears / 100
+//   total payment  = principal + totalInterest
+//   monthly payment = totalPayment / (termYears * 12)
+function calcInterest(p: Principal, r: AnnualRate, t: LoanTerm) -> Int {
+  return p * r * t / 100;
+}
+
+function calcTotal(p: Principal, r: AnnualRate, t: LoanTerm) -> Int {
+  return p + calcInterest(p, r, t);
+}
+
+function calcMonthly(p: Principal, r: AnnualRate, t: LoanTerm) -> Int {
+  return calcTotal(p, r, t) / (t * 12);
+}
+
+function loanReport(label: String, p: Principal, r: AnnualRate, t: LoanTerm) -> String {
+  return label + "\n" +
+    "  Principal:  $" + intToString(p) + "\n" +
+    "  Rate:        " + intToString(r) + "% / year\n" +
+    "  Term:        " + intToString(t) + " years\n" +
+    "  Monthly:    $" + intToString(calcMonthly(p, r, t)) + "\n" +
+    "  Total paid: $" + intToString(calcTotal(p, r, t)) + "\n" +
+    "  Interest:   $" + intToString(calcInterest(p, r, t));
+}
+
+export interaction main() -> Unit {
+  // All literals are checked at compile time against their refinement predicates.
+  // Uncommenting any line below would be a compile error:
+  //   let bad1: Principal  = -50000;  -- n > 0 violated
+  //   let bad2: AnnualRate = 150;     -- n <= 100 violated
+  //   let bad3: LoanTerm   = 0;       -- n >= 1 violated
+
+  println("=== Loan Calculator ===");
+  println("");
+  println(loanReport("Home Loan",     200000, 4,  30));
+  println("");
+  println(loanReport("Car Loan",       25000, 7,   5));
+  println("");
+  println(loanReport("Personal Loan",  10000, 12,  3));
+}

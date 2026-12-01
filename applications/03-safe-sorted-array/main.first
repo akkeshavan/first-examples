@@ -1,12 +1,18 @@
-// Safe sorted array in First.
-// Demonstrates: insertion sort, ADTs, pattern matching, recursion.
+// Exam Score Tracker — demonstrates First's refinement types.
+// Score: an Int in [0, 100], verified statically by Z3.
+// SortedScores: Score array guaranteed sorted by construction (invariant via ADT).
 import "Prelude"
 
-// SortedArray wraps an Array<Int> guaranteed sorted by construction.
-type SortedArray = Sorted(Array<Int>);
+// Score: refinement type for an exam score (0–100 inclusive).
+// The compiler rejects any literal outside this range at compile time.
+type Score = {{ n: Int where n >= 0 && n <= 100 }};
 
-function getSorted(s: SortedArray) -> Array<Int> {
-  return match s { Sorted(a) => a };
+// SortedScores wraps Array<Int> and guarantees sorted order by construction.
+// Scores enter only through addScore, which maintains the invariant.
+type SortedScores = Sorted(Array<Int>);
+
+function getScores(ss: SortedScores) -> Array<Int> {
+  return match ss { Sorted(a) => a };
 }
 
 function emptyIntArray() -> Array<Int> {
@@ -17,11 +23,11 @@ function emptyIntArray() -> Array<Int> {
   };
 }
 
-// Insert x into already-sorted array, maintaining order.
-function insertSorted(arr: Array<Int>, x: Int) -> Array<Int> {
-  return insertSortedAt(arr, x, 0, arrayLength(arr));
+function emptyScores() -> SortedScores {
+  return Sorted(emptyIntArray());
 }
 
+// insertSortedAt: insert x into arr at the right position to maintain order.
 function insertSortedAt(arr: Array<Int>, x: Int, pos: Int, len: Int) -> Array<Int> {
   return if (pos >= len) {
     match insertAt(arr, x, len) { Some(a) => a, None => arr }
@@ -34,45 +40,63 @@ function insertSortedAt(arr: Array<Int>, x: Int, pos: Int, len: Int) -> Array<In
   };
 }
 
-// Build a SortedArray from an unsorted Array<Int>.
-function sortArray(arr: Array<Int>) -> SortedArray {
-  return Sorted(sortHelper(arr, 0, arrayLength(arr), emptyIntArray()));
+// addScore: insert a Score (statically verified ∈ [0,100]) into sorted array.
+// s: Score guarantees the value is in range before it enters the data structure.
+function addScore(ss: SortedScores, s: Score) -> SortedScores {
+  let arr = getScores(ss);
+  return Sorted(insertSortedAt(arr, s, 0, arrayLength(arr)));
 }
 
-function sortHelper(arr: Array<Int>, i: Int, len: Int, acc: Array<Int>) -> Array<Int> {
-  return if (i >= len) { acc } else {
-    sortHelper(arr, i + 1, len, insertSorted(acc, arr[i]))
-  };
+function sumArr(arr: Array<Int>, i: Int, len: Int) -> Int {
+  return if (i >= len) { 0 } else { arr[i] + sumArr(arr, i + 1, len) };
 }
 
-// isSorted checks whether an array is sorted (ascending).
-function isSorted(arr: Array<Int>) -> Bool {
-  return checkSorted(arr, 0, arrayLength(arr));
+function average(ss: SortedScores) -> Int {
+  let arr = getScores(ss);
+  let n = arrayLength(arr);
+  return if (n == 0) { 0 } else { sumArr(arr, 0, n) / n };
 }
 
-function checkSorted(arr: Array<Int>, i: Int, len: Int) -> Bool {
-  return if (i + 1 >= len) { true }
-  else if (arr[i] <= arr[i + 1]) { checkSorted(arr, i + 1, len) }
-  else { false };
+function topScore(ss: SortedScores) -> Int {
+  let arr = getScores(ss);
+  let n = arrayLength(arr);
+  return if (n == 0) { 0 } else { arr[n - 1] };
 }
 
-function arrayToString(arr: Array<Int>) -> String {
-  return "[" + arrStr(arr, 0, arrayLength(arr)) + "]";
+function bottomScore(ss: SortedScores) -> Int {
+  let arr = getScores(ss);
+  return if (arrayLength(arr) == 0) { 0 } else { arr[0] };
 }
 
-function arrStr(arr: Array<Int>, i: Int, len: Int) -> String {
+function countAbove(arr: Array<Int>, threshold: Int, i: Int, len: Int) -> Int {
+  return if (i >= len) { 0 }
+         else if (arr[i] > threshold) { 1 + countAbove(arr, threshold, i + 1, len) }
+         else { countAbove(arr, threshold, i + 1, len) };
+}
+
+function scoresStr(arr: Array<Int>, i: Int, len: Int) -> String {
   return if (i >= len) { "" }
-  else if (i == len - 1) { intToString(arr[i]) }
-  else { intToString(arr[i]) + ", " + arrStr(arr, i + 1, len) };
+         else if (i == len - 1) { intToString(arr[i]) }
+         else { intToString(arr[i]) + ", " + scoresStr(arr, i + 1, len) };
 }
 
 export interaction main() -> Unit {
-  let unsorted: Array<Int> = [5, 3, 8, 1, 9, 2, 7, 4, 6];
-  println("Input:  " + arrayToString(unsorted));
+  // Each literal is checked at compile time: 0 <= score <= 100.
+  // Uncommenting either line below would be a compile error:
+  //   let bad: Score = 101;    -- violates n <= 100
+  //   addScore(ss, -5)         -- violates n >= 0
+  let ss = addScore(addScore(addScore(addScore(addScore(addScore(addScore(
+    emptyScores(),
+    72), 85), 91), 60), 95), 78), 55);
 
-  let s = sortArray(unsorted);
-  let sorted = getSorted(s);
-  println("Sorted: " + arrayToString(sorted));
-  println("isSorted: " + if (isSorted(sorted)) { "true" } else { "false" });
-  println("isSorted(unsorted): " + if (isSorted(unsorted)) { "true" } else { "false" });
+  let arr = getScores(ss);
+  let n = arrayLength(arr);
+
+  println("=== Exam Score Tracker ===");
+  println("Scores (sorted): [" + scoresStr(arr, 0, n) + "]");
+  println("Count:   " + intToString(n));
+  println("Top:     " + intToString(topScore(ss)));
+  println("Bottom:  " + intToString(bottomScore(ss)));
+  println("Average: " + intToString(average(ss)));
+  println("Passing (>= 60): " + intToString(countAbove(arr, 59, 0, n)));
 }
