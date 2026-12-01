@@ -1,0 +1,39 @@
+// JSON parser example in First.
+// Demonstrates: Json library, parseJson, field access, serialization.
+import "Prelude"
+import * "Json"
+
+export interaction main() -> Unit {
+  // Parse a JSON object
+  let raw = "{\"name\":\"Alice\",\"age\":30,\"active\":true}";
+  let obj = parseJson(raw);
+
+  println("Parsed JSON object:");
+  println("  raw: " + raw);
+  println("  name:   " + getStr(getField(obj, "name")));
+  let age = getNum(getField(obj, "age"));
+  println("  age:    " + floatToString(age));
+  let active = getBool(getField(obj, "active"));
+  println("  active: " + if (active) { "true" } else { "false" });
+
+  // Build and serialize a JSON value using JsonValue ADT
+  let obj2 = JsonObject([
+    { key: "lang", value: JsonString("First") },
+    { key: "version", value: JsonNumber(0.3) },
+    { key: "typed", value: JsonBool(true) },
+    { key: "features", value: JsonArray([
+        JsonString("refinement-types"),
+        JsonString("dependent-types"),
+        JsonString("theorems")
+      ])
+    }
+  ]);
+  println("Built JSON:");
+  println("  " + valueToJson(obj2));
+
+  // Parse and re-serialize
+  let arr = parseJson("[10, 20, 30, 40, 50]");
+  println("Parsed array: " + toJson(arr));
+  println("Formatted:");
+  println(formatJson(arr));
+}

@@ -1,0 +1,174 @@
+// Left-Leaning Red-Black Tree in First.
+// Demonstrates: recursive ADTs, structural invariants, balanced BST operations.
+// Uses accessor functions to avoid deeply nested pattern matches.
+import "Prelude"
+
+type Color = Red | Black;
+
+type Tree =
+    Leaf
+  | Node(Color, Tree, Int, Tree);
+
+function isRed(t: Tree) -> Bool {
+  return match t {
+    Node(Red, _, _, _) => true,
+    _ => false
+  };
+}
+
+function getLeft(t: Tree) -> Tree {
+  return match t { Node(_, l, _, _) => l, _ => Leaf };
+}
+
+function getRight(t: Tree) -> Tree {
+  return match t { Node(_, _, _, r) => r, _ => Leaf };
+}
+
+function getValue(t: Tree) -> Int {
+  return match t { Node(_, _, v, _) => v, _ => 0 };
+}
+
+function getColor(t: Tree) -> Color {
+  return match t { Node(c, _, _, _) => c, _ => Black };
+}
+
+function rotateLeft(t: Tree) -> Tree {
+  return match t {
+    Node(col, l, v, Node(rc, rl, rv, rr)) =>
+      Node(rc, Node(col, l, v, rl), rv, rr),
+    _ => t
+  };
+}
+
+function rotateRight(t: Tree) -> Tree {
+  return match t {
+    Node(col, Node(lc, ll, lv, lr), v, r) =>
+      Node(lc, ll, lv, Node(col, lr, v, r)),
+    _ => t
+  };
+}
+
+function flipColors(t: Tree) -> Tree {
+  return match t {
+    Node(_, Node(lc, ll, lv, lr), v, Node(rc, rl, rv, rr)) =>
+      Node(Red, Node(Black, ll, lv, lr), v, Node(Black, rl, rv, rr)),
+    _ => t
+  };
+}
+
+function balance(t: Tree) -> Tree {
+  let t1 =
+    if (isRed(getRight(t)) && !isRed(getLeft(t))) { rotateLeft(t) }
+    else { t };
+  let t2 =
+    if (isRed(getLeft(t1)) && isRed(getLeft(getLeft(t1)))) { rotateRight(t1) }
+    else { t1 };
+  let t3 =
+    if (isRed(getLeft(t2)) && isRed(getRight(t2))) { flipColors(t2) }
+    else { t2 };
+  return t3;
+}
+
+function insertHelper(t: Tree, x: Int) -> Tree {
+  return match t {
+    Leaf             => Node(Red, Leaf, x, Leaf),
+    Node(c, l, v, r) =>
+      if (x < v)      { balance(Node(c, insertHelper(l, x), v, r)) }
+      else if (x > v) { balance(Node(c, l, v, insertHelper(r, x))) }
+      else            { Node(c, l, v, r) }
+  };
+}
+
+function makeBlack(t: Tree) -> Tree {
+  return match t {
+    Leaf             => Leaf,
+    Node(_, l, v, r) => Node(Black, l, v, r)
+  };
+}
+
+function insert(t: Tree, x: Int) -> Tree {
+  return makeBlack(insertHelper(t, x));
+}
+
+function member(t: Tree, x: Int) -> Bool {
+  return match t {
+    Leaf             => false,
+    Node(_, l, v, r) =>
+      if (x == v)     { true }
+      else if (x < v) { member(l, x) }
+      else            { member(r, x) }
+  };
+}
+
+function isLeaf(t: Tree) -> Bool {
+  return match t { Leaf => true, _ => false };
+}
+
+function treeMin(t: Tree) -> Int {
+  return match t {
+    Leaf             => 0,
+    Node(_, l, v, _) =>
+      if (isLeaf(l)) { v } else { treeMin(l) }
+  };
+}
+
+function treeMax(t: Tree) -> Int {
+  return match t {
+    Leaf             => 0,
+    Node(_, _, v, r) =>
+      if (isLeaf(r)) { v } else { treeMax(r) }
+  };
+}
+
+function treeSize(t: Tree) -> Int {
+  return match t {
+    Leaf             => 0,
+    Node(_, l, _, r) => 1 + treeSize(l) + treeSize(r)
+  };
+}
+
+function maxI(a: Int, b: Int) -> Int {
+  return if (a >= b) { a } else { b };
+}
+
+function treeHeight(t: Tree) -> Int {
+  return match t {
+    Leaf             => 0,
+    Node(_, l, _, r) => 1 + maxI(treeHeight(l), treeHeight(r))
+  };
+}
+
+function insertAll(t: Tree, vals: Array<Int>, i: Int) -> Tree {
+  return if (i >= arrayLength(vals)) { t }
+         else { insertAll(insert(t, vals[i]), vals, i + 1) };
+}
+
+export interaction main() -> Unit {
+  println("=== Left-Leaning Red-Black Tree ===");
+  println("");
+
+  let values = [5, 3, 8, 1, 4, 7, 9, 2, 6, 10];
+  let t = insertAll(Leaf, values, 0);
+
+  println("Inserted: 5 3 8 1 4 7 9 2 6 10");
+  println("Size:     " + intToString(treeSize(t)));
+  println("Height:   " + intToString(treeHeight(t)));
+  println("Min:      " + intToString(treeMin(t)));
+  println("Max:      " + intToString(treeMax(t)));
+  println("");
+
+  println("Membership checks:");
+  for i in 1..=10 {
+    println("  member(" + intToString(i) + ") = " + if (member(t, i)) { "true" } else { "false" });
+  }
+  println("  member(0)  = " + if (member(t, 0)) { "true" } else { "false" });
+  println("  member(11) = " + if (member(t, 11)) { "true" } else { "false" });
+  println("");
+
+  let t2 = insert(insert(insert(t, 11), 12), 0);
+  println("After inserting 11, 12, 0:");
+  println("  Size:   " + intToString(treeSize(t2)));
+  println("  Height: " + intToString(treeHeight(t2)));
+  println("  Min:    " + intToString(treeMin(t2)));
+  println("  Max:    " + intToString(treeMax(t2)));
+}

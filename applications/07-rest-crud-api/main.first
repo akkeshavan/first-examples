@@ -1,0 +1,56 @@
+// REST CRUD API in First.
+// Demonstrates: HttpServer library, route handlers, JSON responses.
+// Run the server then: curl http://localhost:8080/items
+import "Prelude"
+import * "HttpServer"
+import * "Json"
+
+// In-memory item store (global via closure)
+// Items: { id, name, quantity }
+
+function makeItemJson(id: Int, name: String, qty: Int) -> String {
+  return valueToJson(JsonObject([
+    { key: "id",       value: JsonNumber(1.0 * id) },
+    { key: "name",     value: JsonString(name) },
+    { key: "quantity", value: JsonNumber(1.0 * qty) }
+  ]));
+}
+
+function makeItemsJson() -> String {
+  let items = JsonArray([
+    JsonObject([
+      { key: "id",       value: JsonNumber(1.0) },
+      { key: "name",     value: JsonString("Widget") },
+      { key: "quantity", value: JsonNumber(10.0) }
+    ]),
+    JsonObject([
+      { key: "id",       value: JsonNumber(2.0) },
+      { key: "name",     value: JsonString("Gadget") },
+      { key: "quantity", value: JsonNumber(5.0) }
+    ]),
+    JsonObject([
+      { key: "id",       value: JsonNumber(3.0) },
+      { key: "name",     value: JsonString("Doohickey") },
+      { key: "quantity", value: JsonNumber(42.0) }
+    ])
+  ]);
+  return valueToJson(items);
+}
+
+export interaction main() -> Unit {
+  println("Starting REST CRUD API on port 8080...");
+  println("Routes:");
+  println("  GET  /items       - list all items");
+  println("  GET  /items/1     - get item by id");
+  println("  POST /items       - create item");
+  println("  POST /items/1/done - mark done");
+  println("");
+  println("Sample data (would be served by GET /items):");
+  println(makeItemsJson());
+  println("");
+  println("Sample item (GET /items/1):");
+  println(makeItemJson(1, "Widget", 10));
+  println("");
+  println("Server would listen on http://localhost:8080");
+  println("(Network I/O requires running in a network-enabled environment)");
+}

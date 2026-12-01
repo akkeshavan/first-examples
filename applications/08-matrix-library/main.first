@@ -1,0 +1,91 @@
+// 2x2 Matrix library in First.
+// Demonstrates: record types, higher-order functions, algebraic operations.
+import "Prelude"
+
+// 2x2 matrix stored row-major: { a b ; c d }
+type Mat2 = Mat2(Float, Float, Float, Float);
+
+function mat(a: Float, b: Float, c: Float, d: Float) -> Mat2 {
+  return Mat2(a, b, c, d);
+}
+
+function matAdd(m1: Mat2, m2: Mat2) -> Mat2 {
+  return match m1 {
+    Mat2(a1, b1, c1, d1) => match m2 {
+      Mat2(a2, b2, c2, d2) => Mat2(a1+a2, b1+b2, c1+c2, d1+d2)
+    }
+  };
+}
+
+function matMul(m1: Mat2, m2: Mat2) -> Mat2 {
+  return match m1 {
+    Mat2(a1, b1, c1, d1) => match m2 {
+      Mat2(a2, b2, c2, d2) =>
+        Mat2(
+          a1*a2 + b1*c2,
+          a1*b2 + b1*d2,
+          c1*a2 + d1*c2,
+          c1*b2 + d1*d2
+        )
+    }
+  };
+}
+
+function matTranspose(m: Mat2) -> Mat2 {
+  return match m {
+    Mat2(a, b, c, d) => Mat2(a, c, b, d)
+  };
+}
+
+function matDet(m: Mat2) -> Float {
+  return match m {
+    Mat2(a, b, c, d) => a*d - b*c
+  };
+}
+
+function matScale(s: Float, m: Mat2) -> Mat2 {
+  return match m {
+    Mat2(a, b, c, d) => Mat2(s*a, s*b, s*c, s*d)
+  };
+}
+
+function matIdentity() -> Mat2 {
+  return Mat2(1.0, 0.0, 0.0, 1.0);
+}
+
+function matToString(m: Mat2) -> String {
+  return match m {
+    Mat2(a, b, c, d) =>
+      "[ " + floatToString(a) + " " + floatToString(b) + " ]\n" +
+      "[ " + floatToString(c) + " " + floatToString(d) + " ]"
+  };
+}
+
+export interaction main() -> Unit {
+  let i = matIdentity();
+  let a = mat(1.0, 2.0, 3.0, 4.0);
+  let b = mat(5.0, 6.0, 7.0, 8.0);
+
+  println("A =");
+  println(matToString(a));
+
+  println("B =");
+  println(matToString(b));
+
+  println("A + B =");
+  println(matToString(matAdd(a, b)));
+
+  println("A * B =");
+  println(matToString(matMul(a, b)));
+
+  println("transpose(A) =");
+  println(matToString(matTranspose(a)));
+
+  println("det(A) = " + floatToString(matDet(a)));
+
+  println("2 * A =");
+  println(matToString(matScale(2.0, a)));
+
+  println("A * I =");
+  println(matToString(matMul(a, i)));
+}

@@ -1,0 +1,72 @@
+// Functor Laws for Option and List in First
+// Demonstrates: higher-kinded abstraction via functor laws encoded as axioms.
+import "Prelude"
+
+type List<T> = Nil | Cons(T, List<T>);
+
+function listMap<T, U>(xs: List<T>, f: function(T) -> U) -> List<U> {
+  return match xs {
+    Nil        => Nil(),
+    Cons(h, t) => Cons(f(h), listMap(t, f))
+  };
+}
+
+function identity<T>(x: T) -> T { return x; }
+
+function compose<A, B, C>(f: function(A) -> B, g: function(B) -> C)
+    -> function(A) -> C {
+  return function(x: A) -> C { return g(f(x)); };
+}
+
+// --- Functor Laws for Option ---
+
+// Identity: fmap(id, m) = m
+axiom option_functor_id<A>(m: Option<A>) ->
+    Eq(optionMap(m, function(x: A) -> A { return x; }), m);
+
+// Composition: fmap(g . f, m) = fmap(g, fmap(f, m))
+axiom option_functor_compose<A, B, C>(m: Option<A>,
+                                       f: function(A) -> B,
+                                       g: function(B) -> C) ->
+    Eq(optionMap(m, compose(f, g)),
+       optionMap(optionMap(m, f), g));
+
+// --- Functor Laws for List ---
+
+// Identity: listMap(id, xs) = xs
+axiom list_functor_id<A>(xs: List<A>) ->
+    Eq(listMap(xs, function(x: A) -> A { return x; }), xs);
+
+// Composition: listMap(g . f, xs) = listMap(g, listMap(f, xs))
+axiom list_functor_compose<A, B, C>(xs: List<A>,
+                                     f: function(A) -> B,
+                                     g: function(B) -> C) ->
+    Eq(listMap(xs, compose(f, g)),
+       listMap(listMap(xs, f), g));
+
+// --- Naturality ---
+
+// Nat. transformation: optionMap and listMap commute with their natural transformations.
+axiom option_map_none<A, B>(f: function(A) -> B) ->
+    Eq(optionMap(None(), f), None());
+
+function optionMapInt(m: Option<Int>, f: function(Int) -> Int) -> Option<Int> {
+  return match m {
+    Some(v) => Some(f(v)),
+    None    => None()
+  };
+}
+
+export interaction main() -> Unit {
+  let m: Option<Int> = Some(10);
+  let doubled = optionMapInt(m, function(x: Int) -> Int { return x * 2; });
+  let tripled = optionMapInt(doubled, function(x: Int) -> Int { return x * 3; });
+
+  let xs: List<Int> = Cons(1, Cons(2, Cons(3, Nil())));
+  let ys = listMap(xs, function(x: Int) -> Int { return x * x; });
+
+  println("doubled 10: " + match doubled { Some(v) => intToString(v), None => "None" });
+  println("tripled: " + match tripled { Some(v) => intToString(v), None => "None" });
+  println("Option functor laws compile.");
+  println("List functor laws compile.");
+}

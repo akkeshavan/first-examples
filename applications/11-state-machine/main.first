@@ -1,0 +1,104 @@
+// Vending machine state machine in First.
+// Demonstrates: ADTs for states and events, pure state transitions.
+import "Prelude"
+
+// --- States ---
+type State =
+    Idle
+  | HasCoin(Int)      // amount inserted so far (cents)
+  | Dispensing(String) // item being dispensed
+  | OutOfStock;
+
+// --- Events ---
+type Event =
+    InsertCoin(Int)   // insert N cents
+  | SelectItem(String, Int) // select item (name, price)
+  | CancelRefund
+  | ItemDelivered;
+
+// --- Transition ---
+function transition(s: State, e: Event) -> State {
+  return match s {
+    Idle => match e {
+      InsertCoin(n)        => HasCoin(n),
+      _                    => Idle
+    },
+    HasCoin(total) => match e {
+      InsertCoin(n)        => HasCoin(total + n),
+      SelectItem(name, price) =>
+        if (total >= price) { Dispensing(name) }
+        else                { HasCoin(total) },
+      CancelRefund         => Idle,
+      _                    => HasCoin(total)
+    },
+    Dispensing(_) => match e {
+      ItemDelivered => Idle,
+      _             => s
+    },
+    OutOfStock => match e {
+      CancelRefund => Idle,
+      _            => OutOfStock
+    }
+  };
+}
+
+function stateStr(s: State) -> String {
+  return match s {
+    Idle               => "Idle",
+    HasCoin(n)         => "HasCoin(" + intToString(n) + "c)",
+    Dispensing(item)   => "Dispensing(" + item + ")",
+    OutOfStock         => "OutOfStock"
+  };
+}
+
+function eventStr(e: Event) -> String {
+  return match e {
+    InsertCoin(n)          => "InsertCoin(" + intToString(n) + "c)",
+    SelectItem(name, price) => "Select(" + name + " @" + intToString(price) + "c)",
+    CancelRefund           => "CancelRefund",
+    ItemDelivered          => "ItemDelivered"
+  };
+}
+
+interaction step(s: State, e: Event) -> State {
+  let s2 = transition(s, e);
+  println(stateStr(s) + " --[" + eventStr(e) + "]--> " + stateStr(s2));
+  return s2;
+}
+
+export interaction main() -> Unit {
+  println("=== Vending Machine State Machine ===");
+  println("");
+
+  println("--- Scenario 1: Buy a Soda ---");
+  let s0 = Idle;
+  let s1 = step(s0, InsertCoin(25));
+  let s2 = step(s1, InsertCoin(25));
+  let s3 = step(s2, SelectItem("Soda", 50));
+  let s4 = step(s3, ItemDelivered);
+  println("Final: " + stateStr(s4));
+  println("");
+
+  println("--- Scenario 2: Insufficient funds ---");
+  let t0 = Idle;
+  let t1 = step(t0, InsertCoin(25));
+  let t2 = step(t1, SelectItem("Chips", 75));
+  let t3 = step(t2, InsertCoin(50));
+  let t4 = step(t3, SelectItem("Chips", 75));
+  let t5 = step(t4, ItemDelivered);
+  println("Final: " + stateStr(t5));
+  println("");
+
+  println("--- Scenario 3: Cancel and refund ---");
+  let u0 = Idle;
+  let u1 = step(u0, InsertCoin(100));
+  let u2 = step(u1, CancelRefund);
+  println("Final: " + stateStr(u2));
+  println("");
+
+  println("--- Scenario 4: Out of stock ---");
+  let v0 = OutOfStock;
+  let v1 = step(v0, InsertCoin(50));
+  let v2 = step(v1, CancelRefund);
+  println("Final: " + stateStr(v2));
+}

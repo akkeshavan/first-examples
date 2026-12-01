@@ -1,0 +1,150 @@
+// Chat server simulation in First.
+// Demonstrates: ADTs for protocol messages, pure state transitions, interaction I/O.
+import "Prelude"
+
+// --- Protocol messages ---
+type ChatMsg =
+    Join(String)
+  | Leave(String)
+  | Send(String, String)
+  | Whisper(String, String, String);
+
+// --- Server state: linked list of active users ---
+type UserList = NoUsers | User(String, UserList);
+
+function userInList(name: String, users: UserList) -> Bool {
+  return match users {
+    NoUsers       => false,
+    User(u, rest) =>
+      if (u == name) { true } else { userInList(name, rest) }
+  };
+}
+
+function addUser(name: String, users: UserList) -> UserList {
+  return if (userInList(name, users)) { users }
+         else { User(name, users) };
+}
+
+function removeUser(name: String, users: UserList) -> UserList {
+  return match users {
+    NoUsers       => NoUsers,
+    User(u, rest) =>
+      if (u == name) { rest }
+      else           { User(u, removeUser(name, rest)) }
+  };
+}
+
+function userCount(users: UserList) -> Int {
+  return match users {
+    NoUsers       => 0,
+    User(_, rest) => 1 + userCount(rest)
+  };
+}
+
+function userListStr(users: UserList) -> String {
+  return match users {
+    NoUsers       => "(empty)",
+    User(u, rest) => u + userListMore(rest)
+  };
+}
+
+function userListMore(users: UserList) -> String {
+  return match users {
+    NoUsers       => "",
+    User(u, rest) => ", " + u + userListMore(rest)
+  };
+}
+
+// --- Pure state transition ---
+function nextState(msg: ChatMsg, users: UserList) -> UserList {
+  return match msg {
+    Join(name)       => addUser(name, users),
+    Leave(name)      => removeUser(name, users),
+    Send(_, _)       => users,
+    Whisper(_, _, _) => users
+  };
+}
+
+// --- Log message for each event ---
+function logMsg(msg: ChatMsg, users: UserList) -> String {
+  return match msg {
+    Join(name) =>
+      if (userInList(name, users)) {
+        "[WARN] " + name + " already connected"
+      } else {
+        "[JOIN] " + name + " entered  (now online: " + intToString(userCount(users) + 1) + ")"
+      },
+    Leave(name) =>
+      if (!userInList(name, users)) {
+        "[WARN] unknown user " + name
+      } else {
+        "[LEAVE] " + name + " left  (now online: " + intToString(userCount(users) - 1) + ")"
+      },
+    Send(from, text) =>
+      if (!userInList(from, users)) {
+        "[DROP] message from offline " + from
+      } else {
+        "[MSG] <" + from + "> " + text
+      },
+    Whisper(from, to, text) =>
+      if (!userInList(from, users)) {
+        "[DROP] whisper from offline " + from
+      } else if (!userInList(to, users)) {
+        "[DROP] whisper to offline " + to
+      } else {
+        "[DM] <" + from + " -> " + to + "> " + text
+      }
+  };
+}
+
+// --- Message list ADT ---
+type MsgList = NoMsgs | Msgs(ChatMsg, MsgList);
+
+function msgListEmpty(msgs: MsgList) -> Bool {
+  return match msgs { NoMsgs => true, _ => false };
+}
+
+function msgListHead(msgs: MsgList) -> ChatMsg {
+  return match msgs {
+    NoMsgs         => Join(""),
+    Msgs(msg, _)   => msg
+  };
+}
+
+function msgListTail(msgs: MsgList) -> MsgList {
+  return match msgs {
+    NoMsgs         => NoMsgs,
+    Msgs(_, rest)  => rest
+  };
+}
+
+interaction runServer(msgs: MsgList, users: UserList) -> Unit {
+  if (!msgListEmpty(msgs)) {
+    let msg = msgListHead(msgs);
+    println(logMsg(msg, users));
+    runServer(msgListTail(msgs), nextState(msg, users));
+  } else {
+    println("--- Server stopped. Online: " + userListStr(users) + " ---");
+  };
+}
+
+export interaction main() -> Unit {
+  println("=== Chat Server Simulation ===");
+  println("");
+
+  let messages = Msgs(Join("Alice"),
+    Msgs(Join("Bob"),
+      Msgs(Join("Carol"),
+        Msgs(Send("Alice", "Hello everyone!"),
+          Msgs(Send("Bob", "Hey Alice!"),
+            Msgs(Whisper("Carol", "Alice", "want to pair program?"),
+              Msgs(Send("Dave", "ghost message -- should be dropped"),
+                Msgs(Join("Alice"),
+                  Msgs(Leave("Bob"),
+                    Msgs(Send("Alice", "Later all!"),
+                      Msgs(Leave("Carol"),
+                        Msgs(Leave("Alice"),
+                          NoMsgs))))))))))));
+
+  runServer(messages, NoUsers);
+}

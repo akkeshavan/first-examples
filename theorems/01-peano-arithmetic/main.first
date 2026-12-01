@@ -1,0 +1,45 @@
+// Peano Arithmetic in First
+// Demonstrates: a Peano Nat ADT and theorems about it.
+// Note: we use Nat from Nat.first (the Peano ADT), not the Prelude refinement type.
+import * "Prelude"
+import * "Nat"
+
+// --- Axioms for Peano properties ---
+
+// add(Zero, n) = n  — left identity
+axiom add_zero_left(n: Nat) -> Eq(add(Zero, n), n);
+
+// add(n, Zero) = n  — right identity
+axiom add_zero_right(n: Nat) -> Eq(add(n, Zero), n);
+
+// add(Succ(m), n) = Succ(add(m, n))
+axiom add_succ(m: Nat, n: Nat) -> Eq(add(Succ(m), n), Succ(add(m, n)));
+
+// add is commutative
+axiom add_comm(m: Nat, n: Nat) -> Eq(add(m, n), add(n, m));
+
+// add is associative
+axiom add_assoc(a: Nat, b: Nat, c: Nat) ->
+    Eq(add(add(a, b), c), add(a, add(b, c)));
+
+// mul distributes over add
+axiom mul_distrib(a: Nat, b: Nat, c: Nat) ->
+    Eq(mul(a, add(b, c)), add(mul(a, b), mul(a, c)));
+
+// natToInt is a ring homomorphism
+axiom natToInt_add(m: Nat, n: Nat) ->
+    Eq(natToInt(add(m, n)), natToInt(m) + natToInt(n));
+
+axiom natToInt_nonneg(n: Nat) -> Eq(natToInt(n) >= 0, true);
+
+export interaction main() -> Unit {
+  let one = intToNat(1);
+  let two = intToNat(2);
+  let three = add(one, two);
+  println("one = " + intToString(natToInt(one)));
+  println("two = " + intToString(natToInt(two)));
+  println("one + two = " + intToString(natToInt(three)));
+  println("two * two = " + intToString(natToInt(mul(two, two))));
+  println("leq(one, two) = " + match leq(one, two) { true => "true", false => "false" });
+  println("Peano arithmetic theorems compile.");
+}

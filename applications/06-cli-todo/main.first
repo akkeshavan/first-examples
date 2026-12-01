@@ -1,0 +1,68 @@
+// CLI Todo list in First.
+// Demonstrates: immutable ADT-based list, pattern matching, recursion.
+import "Prelude"
+
+type TodoStatus = Pending | Done;
+
+type TodoList =
+    Empty
+  | Item(Int, String, TodoStatus, TodoList);
+
+function addItem(list: TodoList, id: Int, title: String) -> TodoList {
+  return match list {
+    Empty               => Item(id, title, Pending, Empty),
+    Item(i, t, s, rest) => Item(i, t, s, addItem(rest, id, title))
+  };
+}
+
+function completeItem(list: TodoList, id: Int) -> TodoList {
+  return match list {
+    Empty               => Empty,
+    Item(i, t, s, rest) =>
+      if (i == id) { Item(i, t, Done, rest) }
+      else         { Item(i, t, s, completeItem(rest, id)) }
+  };
+}
+
+function statusStr(s: TodoStatus) -> String {
+  return match s { Done => "[x]", Pending => "[ ]" };
+}
+
+function listToString(list: TodoList) -> String {
+  return match list {
+    Empty               => "",
+    Item(i, t, s, rest) => statusStr(s) + " #" + intToString(i) + " " + t + "\n" + listToString(rest)
+  };
+}
+
+function countPending(list: TodoList) -> Int {
+  return match list {
+    Empty               => 0,
+    Item(_, _, s, rest) => statusPending(s) + countPending(rest)
+  };
+}
+
+function statusPending(s: TodoStatus) -> Int {
+  return match s { Done => 0, Pending => 1 };
+}
+
+function listLength(list: TodoList) -> Int {
+  return match list {
+    Empty               => 0,
+    Item(_, _, _, rest) => 1 + listLength(rest)
+  };
+}
+
+export interaction main() -> Unit {
+  let l0 = Empty;
+  let l1 = addItem(l0, 1, "Learn First language");
+  let l2 = addItem(l1, 2, "Write a compiler in First");
+  let l3 = addItem(l2, 3, "Prove compiler correctness");
+  let l4 = addItem(l3, 4, "Bootstrap self-hosting");
+  let l5 = completeItem(l4, 1);
+  let l6 = completeItem(l5, 3);
+
+  println("=== Todo List ===");
+  print(listToString(l6));
+  println("Pending: " + intToString(countPending(l6)) + "/" + intToString(listLength(l6)));
+}

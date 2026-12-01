@@ -1,0 +1,78 @@
+// Safe sorted array in First.
+// Demonstrates: insertion sort, ADTs, pattern matching, recursion.
+import "Prelude"
+
+// SortedArray wraps an Array<Int> guaranteed sorted by construction.
+type SortedArray = Sorted(Array<Int>);
+
+function getSorted(s: SortedArray) -> Array<Int> {
+  return match s { Sorted(a) => a };
+}
+
+function emptyIntArray() -> Array<Int> {
+  let one: Array<Int> = [0];
+  return match deleteAt(one, 0) {
+    Some(a) => a,
+    None    => one
+  };
+}
+
+// Insert x into already-sorted array, maintaining order.
+function insertSorted(arr: Array<Int>, x: Int) -> Array<Int> {
+  return insertSortedAt(arr, x, 0, arrayLength(arr));
+}
+
+function insertSortedAt(arr: Array<Int>, x: Int, pos: Int, len: Int) -> Array<Int> {
+  return if (pos >= len) {
+    match insertAt(arr, x, len) { Some(a) => a, None => arr }
+  } else {
+    if (x <= arr[pos]) {
+      match insertAt(arr, x, pos) { Some(a) => a, None => arr }
+    } else {
+      insertSortedAt(arr, x, pos + 1, len)
+    }
+  };
+}
+
+// Build a SortedArray from an unsorted Array<Int>.
+function sortArray(arr: Array<Int>) -> SortedArray {
+  return Sorted(sortHelper(arr, 0, arrayLength(arr), emptyIntArray()));
+}
+
+function sortHelper(arr: Array<Int>, i: Int, len: Int, acc: Array<Int>) -> Array<Int> {
+  return if (i >= len) { acc } else {
+    sortHelper(arr, i + 1, len, insertSorted(acc, arr[i]))
+  };
+}
+
+// isSorted checks whether an array is sorted (ascending).
+function isSorted(arr: Array<Int>) -> Bool {
+  return checkSorted(arr, 0, arrayLength(arr));
+}
+
+function checkSorted(arr: Array<Int>, i: Int, len: Int) -> Bool {
+  return if (i + 1 >= len) { true }
+  else if (arr[i] <= arr[i + 1]) { checkSorted(arr, i + 1, len) }
+  else { false };
+}
+
+function arrayToString(arr: Array<Int>) -> String {
+  return "[" + arrStr(arr, 0, arrayLength(arr)) + "]";
+}
+
+function arrStr(arr: Array<Int>, i: Int, len: Int) -> String {
+  return if (i >= len) { "" }
+  else if (i == len - 1) { intToString(arr[i]) }
+  else { intToString(arr[i]) + ", " + arrStr(arr, i + 1, len) };
+}
+
+export interaction main() -> Unit {
+  let unsorted: Array<Int> = [5, 3, 8, 1, 9, 2, 7, 4, 6];
+  println("Input:  " + arrayToString(unsorted));
+
+  let s = sortArray(unsorted);
+  let sorted = getSorted(s);
+  println("Sorted: " + arrayToString(sorted));
+  println("isSorted: " + if (isSorted(sorted)) { "true" } else { "false" });
+  println("isSorted(unsorted): " + if (isSorted(unsorted)) { "true" } else { "false" });
+}

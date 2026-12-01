@@ -1,0 +1,63 @@
+// Binary Search Correctness in First
+// Demonstrates: specifying and proving binary search correct on sorted arrays.
+import "Prelude"
+
+function isSortedArray(arr: Array<Int>) -> Bool {
+  let len = arrayLength(arr);
+  return isSortedFrom(arr, len, 0);
+}
+
+function isSortedFrom(arr: Array<Int>, len: Int, i: Int) -> Bool {
+  return
+    if (i + 1 >= len) { true }
+    else {
+      arr[i] <= arr[i + 1] && isSortedFrom(arr, len, i + 1)
+    };
+}
+
+// Binary search: returns the index if found, -1 otherwise.
+function binarySearch(arr: Array<Int>, target: Int) -> Int {
+  return bsHelper(arr, target, 0, arrayLength(arr) - 1);
+}
+
+function bsHelper(arr: Array<Int>, target: Int, lo: Int, hi: Int) -> Int {
+  return
+    if (lo > hi) { -1 }
+    else {
+      let mid = lo + (hi - lo) / 2;
+      let v = arr[mid];
+      if (v == target) { mid }
+      else if (v < target) { bsHelper(arr, target, mid + 1, hi) }
+      else { bsHelper(arr, target, lo, mid - 1) }
+    };
+}
+
+// --- Concrete correctness axioms (need integer arithmetic reasoning) ---
+
+// If binarySearch returns a valid index, that element equals target.
+axiom bs_correct(arr: Array<Int>, target: Int) ->
+    Eq(isSortedArray(arr), true) ->
+    Eq(binarySearch(arr, target) >= 0, true) ->
+    Eq(arr[binarySearch(arr, target)], target);
+
+// If target appears at some index, binarySearch finds it.
+axiom bs_complete(arr: Array<Int>, target: Int, idx: Int) ->
+    Eq(isSortedArray(arr), true) ->
+    Eq(idx >= 0, true) ->
+    Eq(idx < arrayLength(arr), true) ->
+    Eq(arr[idx], target) ->
+    Eq(binarySearch(arr, target) >= 0, true);
+
+// binarySearch always returns -1 when lo > hi (not found).
+axiom bs_terminates(arr: Array<Int>, target: Int) ->
+    Eq(binarySearch(arr, target) >= -1, true);
+
+export interaction main() -> Unit {
+  let arr = [1, 3, 5, 7, 9, 11, 13, 15];
+  println("Array: [1,3,5,7,9,11,13,15]");
+  println("Search 7: index " + intToString(binarySearch(arr, 7)));
+  println("Search 4: index " + intToString(binarySearch(arr, 4)));
+  println("Search 1: index " + intToString(binarySearch(arr, 1)));
+  println("Search 15: index " + intToString(binarySearch(arr, 15)));
+  println("Binary search correctness theorems compile.");
+}

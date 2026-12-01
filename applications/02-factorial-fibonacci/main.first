@@ -1,0 +1,22 @@
+// Factorial and Fibonacci in First.
+// Demonstrates: recursion, if-else, intToString, for-in loops.
+import "Prelude"
+
+function factorial(n: Int) -> Int {
+  return if (n <= 1) { 1 } else { n * factorial(n - 1) };
+}
+
+function fib(n: Int) -> Int {
+  return if (n <= 1) { n } else { fib(n - 1) + fib(n - 2) };
+}
+
+export interaction main() -> Unit {
+  println("Factorials:");
+  for i in 1..=10 {
+    println(intToString(i) + "! = " + intToString(factorial(i)));
+  }
+  println("Fibonacci:");
+  for i in 0..=9 {
+    println("fib(" + intToString(i) + ") = " + intToString(fib(i)));
+  }
+}

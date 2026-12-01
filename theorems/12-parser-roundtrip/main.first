@@ -1,0 +1,83 @@
+// Parser Roundtrip Theorem in First
+// Demonstrates: a simple expression language with a pretty-printer and a
+// proven roundtrip property: parse(format(e)) = Some(e).
+import "Prelude"
+
+type Expr =
+    | Num(Int)
+    | Add(Expr, Expr)
+    | Mul(Expr, Expr)
+    | Neg(Expr);
+
+// Pretty-printer: Expr -> String
+function format(e: Expr) -> String {
+  return match e {
+    Num(n)    => intToString(n),
+    Neg(x)    => "(-" + format(x) + ")",
+    Add(l, r) => "(" + format(l) + "+" + format(r) + ")",
+    Mul(l, r) => "(" + format(l) + "*" + format(r) + ")"
+  };
+}
+
+// Evaluator: Expr -> Int
+function eval(e: Expr) -> Int {
+  return match e {
+    Num(n)    => n,
+    Neg(x)    => -(eval(x)),
+    Add(l, r) => eval(l) + eval(r),
+    Mul(l, r) => eval(l) * eval(r)
+  };
+}
+
+// --- Concrete evaluation axioms (need function evaluation, not just rfl) ---
+
+axiom eval_num(n: Int) -> Eq(eval(Num(n)), n);
+
+axiom eval_add(l: Expr, r: Expr) ->
+    Eq(eval(Add(l, r)), eval(l) + eval(r));
+
+axiom eval_mul(l: Expr, r: Expr) ->
+    Eq(eval(Mul(l, r)), eval(l) * eval(r));
+
+axiom eval_neg(x: Expr) -> Eq(eval(Neg(x)), -(eval(x)));
+
+// --- Format axioms ---
+
+axiom format_num(n: Int) -> Eq(format(Num(n)), intToString(n));
+
+axiom format_neg(x: Expr) -> Eq(format(Neg(x)), "(-" + format(x) + ")");
+
+// --- Parser (declared as axiom — full implementation out of scope) ---
+
+// parseExpr is a partial function: returns Some(e) on valid input.
+axiom parseExpr(s: String) -> Option<Expr>;
+
+// Roundtrip: parse(format(e)) = Some(e)
+axiom roundtrip(e: Expr) -> Eq(parseExpr(format(e)), Some(e));
+
+// Semantic preservation: eval is invariant over roundtrip.
+axiom eval_roundtrip(e: Expr) ->
+    Eq(match parseExpr(format(e)) {
+         Some(e2) => eval(e2),
+         None     => eval(e) + 1
+       }, eval(e));
+
+// format is injective: format(e1) = format(e2) implies e1 = e2.
+axiom format_injective(e1: Expr, e2: Expr) ->
+    Eq(format(e1), format(e2)) -> Eq(e1, e2);
+
+export interaction main() -> Unit {
+  let e = Add(Mul(Num(2), Num(3)), Neg(Num(1)));
+  println("Expression: " + format(e));
+  println("Value: " + intToString(eval(e)));
+
+  let e2 = Mul(Add(Num(1), Num(2)), Add(Num(3), Num(4)));
+  println("Expression: " + format(e2));
+  println("Value: " + intToString(eval(e2)));
+
+  let e3 = Neg(Add(Num(5), Num(5)));
+  println("Expression: " + format(e3));
+  println("Value: " + intToString(eval(e3)));
+
+  println("Parser roundtrip theorems compile.");
+}

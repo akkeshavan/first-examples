@@ -1,0 +1,47 @@
+// Cantor's Theorem in First
+// Demonstrates: set theory and Cantor's diagonal argument as First axioms.
+// Sets are represented as named predicate functions to avoid higher-order runtime issues.
+import "Prelude"
+
+function memberEven(x: Int) -> Bool  { return x % 2 == 0; }
+function memberOdd(x: Int) -> Bool   { return x % 2 != 0; }
+function memberPos(x: Int) -> Bool   { return x > 0; }
+function memberNeg(x: Int) -> Bool   { return x < 0; }
+
+function notEven(x: Int) -> Bool     { return !(memberEven(x)); }
+function notOdd(x: Int) -> Bool      { return !(memberOdd(x)); }
+function evenOrPos(x: Int) -> Bool   { return memberEven(x) || memberPos(x); }
+
+// --- Cantor's Theorem (axiom) ---
+// There is no surjection from Int to (Int -> Bool).
+// Diagonal construction: given f : Int -> (Int -> Bool), define
+//   D(x) = not (f(x)(x))
+// Then D ≠ f(n) for every n, since D(n) = !f(n)(n) ≠ f(n)(n).
+axiom cantors_no_surjection(n: Int, inN: Bool) ->
+    Eq(inN, !inN) -> Eq(false, true);
+
+// Complement of even is odd
+axiom complement_even_is_odd(n: Int) ->
+    Eq(notEven(n), memberOdd(n));
+
+// Union is at least as large as either component
+axiom union_contains_even(n: Int) ->
+    Eq(memberEven(n), true) -> Eq(evenOrPos(n), true);
+
+axiom union_contains_pos(n: Int) ->
+    Eq(memberPos(n), true) -> Eq(evenOrPos(n), true);
+
+// Membership is decidable (every Int is either in or not in any set)
+axiom membership_decidable(f: function(Int) -> Bool, n: Int) ->
+    Eq(f(n) || !f(n), true);
+
+export interaction main() -> Unit {
+  println("2 in evens:      " + match memberEven(2)  { true => "yes", false => "no" });
+  println("3 in evens:      " + match memberEven(3)  { true => "yes", false => "no" });
+  println("3 in odds:       " + match memberOdd(3)   { true => "yes", false => "no" });
+  println("5 in positives:  " + match memberPos(5)   { true => "yes", false => "no" });
+  println("-1 in positives: " + match memberPos(-1)  { true => "yes", false => "no" });
+  println("not-even(2):     " + match notEven(2)     { true => "yes", false => "no" });
+  println("even-or-pos(3):  " + match evenOrPos(3)   { true => "yes", false => "no" });
+  println("Cantor's theorem theorems compile.");
+}

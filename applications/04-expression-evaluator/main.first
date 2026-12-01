@@ -1,0 +1,94 @@
+// Expression evaluator in First.
+// Demonstrates: recursive ADTs, pattern matching, evaluation.
+import "Prelude"
+
+// Expr ADT: arithmetic expressions
+type Expr =
+    Num(Int)
+  | Add(Expr, Expr)
+  | Sub(Expr, Expr)
+  | Mul(Expr, Expr)
+  | Div(Expr, Expr)
+  | Neg(Expr);
+
+// Evaluate an Expr to an Option<Int> (None on division by zero).
+function eval(e: Expr) -> Option<Int> {
+  return match e {
+    Num(n)    => Some(n),
+    Neg(a)    => match eval(a) {
+                   Some(v) => Some(0 - v),
+                   None    => None()
+                 },
+    Add(a, b) => match eval(a) {
+                   None    => None(),
+                   Some(v) => match eval(b) {
+                     None    => None(),
+                     Some(w) => Some(v + w)
+                   }
+                 },
+    Sub(a, b) => match eval(a) {
+                   None    => None(),
+                   Some(v) => match eval(b) {
+                     None    => None(),
+                     Some(w) => Some(v - w)
+                   }
+                 },
+    Mul(a, b) => match eval(a) {
+                   None    => None(),
+                   Some(v) => match eval(b) {
+                     None    => None(),
+                     Some(w) => Some(v * w)
+                   }
+                 },
+    Div(a, b) => match eval(a) {
+                   None    => None(),
+                   Some(v) => match eval(b) {
+                     None    => None(),
+                     Some(0) => None(),
+                     Some(w) => Some(v / w)
+                   }
+                 }
+  };
+}
+
+// Pretty-print an Expr
+function pretty(e: Expr) -> String {
+  return match e {
+    Num(n)    => intToString(n),
+    Neg(a)    => "(-" + pretty(a) + ")",
+    Add(a, b) => "(" + pretty(a) + " + " + pretty(b) + ")",
+    Sub(a, b) => "(" + pretty(a) + " - " + pretty(b) + ")",
+    Mul(a, b) => "(" + pretty(a) + " * " + pretty(b) + ")",
+    Div(a, b) => "(" + pretty(a) + " / " + pretty(b) + ")"
+  };
+}
+
+function showResult(e: Expr) -> String {
+  let expr = pretty(e);
+  return match eval(e) {
+    Some(v) => expr + " = " + intToString(v),
+    None    => expr + " = undefined (div by zero)"
+  };
+}
+
+export interaction main() -> Unit {
+  // (3 + 4) * 2
+  let e1 = Mul(Add(Num(3), Num(4)), Num(2));
+  println(showResult(e1));
+
+  // 10 - (2 * 3)
+  let e2 = Sub(Num(10), Mul(Num(2), Num(3)));
+  println(showResult(e2));
+
+  // -(5 + 1)
+  let e3 = Neg(Add(Num(5), Num(1)));
+  println(showResult(e3));
+
+  // 100 / (10 - 10)  — division by zero
+  let e4 = Div(Num(100), Sub(Num(10), Num(10)));
+  println(showResult(e4));
+
+  // (2 + 3) * (4 - 1)
+  let e5 = Mul(Add(Num(2), Num(3)), Sub(Num(4), Num(1)));
+  println(showResult(e5));
+}

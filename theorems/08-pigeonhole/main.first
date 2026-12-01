@@ -1,0 +1,63 @@
+// Pigeonhole Principle in First
+// Demonstrates: combinatorial reasoning via dependent types and axioms.
+import "Prelude"
+
+function countInHole(coloring: Array<Int>, hole: Int, n: Int) -> Int {
+  return countHelper(coloring, hole, n, 0, 0);
+}
+
+function countHelper(coloring: Array<Int>, hole: Int, n: Int, i: Int, acc: Int) -> Int {
+  return
+    if (i >= n) { acc }
+    else {
+      let h = coloring[i];
+      countHelper(coloring, hole, n, i + 1, if (h == hole) { acc + 1 } else { acc })
+    };
+}
+
+function totalCount(coloring: Array<Int>, n: Int, k: Int) -> Int {
+  return totalHelper(coloring, n, k, 0, 0);
+}
+
+function totalHelper(coloring: Array<Int>, n: Int, k: Int, hole: Int, acc: Int) -> Int {
+  return
+    if (hole >= k) { acc }
+    else { totalHelper(coloring, n, k, hole + 1, acc + countInHole(coloring, hole, n)) };
+}
+
+function exists_heavy_hole(coloring: Array<Int>, n: Int, k: Int, hole: Int) -> Bool {
+  return
+    if (hole >= k) { false }
+    else if (countInHole(coloring, hole, n) >= 2) { true }
+    else { exists_heavy_hole(coloring, n, k, hole + 1) };
+}
+
+// --- Pigeonhole Principle ---
+
+// If n items are placed in k holes and n > k, some hole has count >= 2.
+axiom pigeonhole(coloring: Array<Int>, n: Int, k: Int) ->
+    Eq(arrayLength(coloring), n) ->
+    Eq(n > k, true) ->
+    Eq(k > 0, true) ->
+    Eq(exists_heavy_hole(coloring, n, k, 0), true);
+
+// The sum of all hole counts equals n.
+axiom total_count_eq_n(coloring: Array<Int>, n: Int, k: Int) ->
+    Eq(arrayLength(coloring), n) ->
+    Eq(totalCount(coloring, n, k), n);
+
+export interaction main() -> Unit {
+  let c3 = [0, 1, 0];
+  println("3 items in 2 holes: heavy hole? " +
+    match exists_heavy_hole(c3, 3, 2, 0) { true => "yes", false => "no" });
+
+  let c4 = [0, 1, 2, 0];
+  println("4 items in 3 holes: heavy hole? " +
+    match exists_heavy_hole(c4, 4, 3, 0) { true => "yes", false => "no" });
+
+  let c3_ok = [0, 1, 2];
+  println("3 items in 3 holes (no heavy): " +
+    match exists_heavy_hole(c3_ok, 3, 3, 0) { true => "yes", false => "no" });
+
+  println("Pigeonhole theorems compile.");
+}

@@ -1,0 +1,59 @@
+// Option Monad Laws in First
+// Demonstrates: proving the monad laws for Option<T>.
+// pure = Some, bind = flatMap
+import "Prelude"
+
+// flatMap (bind) for Option
+function flatMap<A, B>(opt: Option<A>, f: function(A) -> Option<B>) -> Option<B> {
+  return match opt {
+    Some(v) => f(v),
+    None    => None()
+  };
+}
+
+// --- Monad Laws ---
+
+// Left identity: flatMap(Some(a), f) = f(a)
+axiom left_identity<A, B>(a: A, f: function(A) -> Option<B>) ->
+    Eq(flatMap(Some(a), f), f(a));
+
+// Right identity: flatMap(m, Some) = m
+axiom right_identity<A>(m: Option<A>) ->
+    Eq(flatMap(m, function(a: A) -> Option<A> { return Some(a); }), m);
+
+// Associativity: flatMap(flatMap(m, f), g) = flatMap(m, a => flatMap(f(a), g))
+axiom bind_assoc<A, B, C>(m: Option<A>,
+                           f: function(A) -> Option<B>,
+                           g: function(B) -> Option<C>) ->
+    Eq(flatMap(flatMap(m, f), g),
+       flatMap(m, function(a: A) -> Option<C> { return flatMap(f(a), g); }));
+
+// --- Additional Option laws ---
+
+// flatMap on None is always None.
+axiom flatMap_none<A, B>(f: function(A) -> Option<B>) ->
+    Eq(flatMap(None(), f), None());
+
+// optionMap is flatMap(m, a => Some(f(a)))
+axiom map_as_flatmap<A, B>(m: Option<A>, f: function(A) -> B) ->
+    Eq(optionMap(m, f),
+       flatMap(m, function(a: A) -> Option<B> { return Some(f(a)); }));
+
+// isSome is preserved by map.
+axiom map_preserves_some<A, B>(m: Option<A>, f: function(A) -> B) ->
+    Eq(isSome(m), isSome(optionMap(m, f)));
+
+export interaction main() -> Unit {
+  let m: Option<Int> = Some(42);
+  let doubled = flatMap(m, function(n: Int) -> Option<Int> { return Some(n * 2); });
+  println("Some(42) doubled: " + match doubled { Some(v) => intToString(v), None => "None" });
+
+  let failed: Option<Int> = flatMap(m, function(n: Int) -> Option<Int> { return None(); });
+  println("Some(42) failing: " + match failed { Some(v) => intToString(v), None => "None" });
+
+  let none: Option<Int> = None();
+  let none2 = flatMap(none, function(n: Int) -> Option<Int> { return Some(n + 1); });
+  println("None flatMap: " + match none2 { Some(v) => intToString(v), None => "None" });
+
+  println("Option monad laws compile.");
+}

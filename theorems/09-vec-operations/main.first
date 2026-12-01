@@ -1,0 +1,60 @@
+// Vec Operations with Length Proofs in First
+// Demonstrates: Vec<T,n> dependent type — operations that track length at compile time.
+// Uses Vec.first for the dependent types in axioms; built-in array ops in main.
+import "Prelude"
+import "Vec"
+
+// --- Theorems about Vec operations ---
+
+// vecConcat of two Vecs of lengths m and n gives length m+n.
+axiom vec_concat_length<T, m, n>(a: Vec<T, m>, b: Vec<T, n>) ->
+    Eq(arrayLength(vecConcat(a, b)), m + n);
+
+// replicate(n, x) has length n.
+axiom replicate_length<T>(n: Int, x: T) ->
+    Eq(arrayLength(replicate(n, x)), n);
+
+// singleton has length 1.
+axiom singleton_length<T>(x: T) ->
+    Eq(arrayLength(singleton(x)), 1);
+
+// vzip of two Vecs of same length n produces array of length n.
+axiom vzip_length<T, U>(a: Vec<T, n>, b: Vec<U, n>) ->
+    Eq(arrayLength(vzip(a, b)), n);
+
+// head of a non-empty Vec is its first element.
+axiom head_first<T>(v: Vec<T, n>) ->
+    Eq(head(v), v[0]);
+
+// --- Concrete instances (axioms — need function evaluation) ---
+axiom replicate_3() -> Eq(arrayLength(replicate(3, 0)), 3);
+axiom singleton_len() -> Eq(arrayLength(singleton(42)), 1);
+
+// --- Demonstration using built-in insertAt (avoids generic linking) ---
+function buildArray(n: Int, val: Int) -> Array<Int> {
+  let zero: Int = 0;
+  let acc: Array<Int> = [zero];
+  let empty = deleteAt(acc, 0);
+  let start: Array<Int> = match empty { Some(a) => a, None => acc };
+  return buildHelper(n, val, start);
+}
+
+function buildHelper(n: Int, val: Int, acc: Array<Int>) -> Array<Int> {
+  return if (n <= 0) { acc }
+         else {
+           match insertAt(acc, val, arrayLength(acc)) {
+             Some(a) => buildHelper(n - 1, val, a),
+             None    => acc
+           }
+         };
+}
+
+export interaction main() -> Unit {
+  let a3 = buildArray(3, 1);
+  let a2 = buildArray(2, 2);
+  let combined_len = arrayLength(a3) + arrayLength(a2);
+  println("a3 length: " + intToString(arrayLength(a3)));
+  println("a2 length: " + intToString(arrayLength(a2)));
+  println("combined length: " + intToString(combined_len));
+  println("Vec operation theorems compile.");
+}

@@ -1,0 +1,62 @@
+// List Properties in First
+// Demonstrates: a simple linked-list ADT and theorems about length/append.
+import "Prelude"
+
+type List<T> = Nil | Cons(T, List<T>);
+
+function listLength<T>(xs: List<T>) -> Int {
+  return match xs {
+    Nil        => 0,
+    Cons(_, t) => 1 + listLength(t)
+  };
+}
+
+function listAppend<T>(xs: List<T>, ys: List<T>) -> List<T> {
+  return match xs {
+    Nil        => ys,
+    Cons(h, t) => Cons(h, listAppend(t, ys))
+  };
+}
+
+function listMap<T, U>(xs: List<T>, f: function(T) -> U) -> List<U> {
+  return match xs {
+    Nil        => Nil(),
+    Cons(h, t) => Cons(f(h), listMap(t, f))
+  };
+}
+
+function listToString(xs: List<Int>) -> String {
+  return match xs {
+    Nil        => "[]",
+    Cons(h, t) => intToString(h) + " :: " + listToString(t)
+  };
+}
+
+// --- Theorems (axioms — all require induction over the list structure) ---
+
+axiom nil_length<T>() -> Eq(listLength(Nil()), 0);
+
+// length(append(xs, ys)) = length(xs) + length(ys)
+axiom append_length<T>(xs: List<T>, ys: List<T>) ->
+    Eq(listLength(listAppend(xs, ys)), listLength(xs) + listLength(ys));
+
+// append is associative
+axiom append_assoc<T>(xs: List<T>, ys: List<T>, zs: List<T>) ->
+    Eq(listAppend(listAppend(xs, ys), zs), listAppend(xs, listAppend(ys, zs)));
+
+// append with Nil on the right is identity
+axiom append_nil_right<T>(xs: List<T>) -> Eq(listAppend(xs, Nil()), xs);
+
+// map preserves length
+axiom map_length<T, U>(xs: List<T>, f: function(T) -> U) ->
+    Eq(listLength(listMap(xs, f)), listLength(xs));
+
+export interaction main() -> Unit {
+  let xs = Cons(1, Cons(2, Cons(3, Nil())));
+  let ys = Cons(4, Cons(5, Nil()));
+  let zs = listAppend(xs, ys);
+  println(listToString(xs) + " appended with " + listToString(ys));
+  println("= " + listToString(zs));
+  println("length = " + intToString(listLength(zs)));
+  println("List properties theorems compile.");
+}

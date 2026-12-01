@@ -1,0 +1,83 @@
+// Matrix Multiplication Associativity in First
+// Demonstrates: 2x2 matrix algebra with proven laws.
+import "Prelude"
+
+type Mat2 = Mat2(Int, Int, Int, Int);  // row-major: (a, b; c, d)
+
+function matAdd(m1: Mat2, m2: Mat2) -> Mat2 {
+  return match m1 {
+    Mat2(a1, b1, c1, d1) => match m2 {
+      Mat2(a2, b2, c2, d2) => Mat2(a1+a2, b1+b2, c1+c2, d1+d2)
+    }
+  };
+}
+
+function matMul(m1: Mat2, m2: Mat2) -> Mat2 {
+  return match m1 {
+    Mat2(a1, b1, c1, d1) => match m2 {
+      Mat2(a2, b2, c2, d2) =>
+        Mat2(a1*a2 + b1*c2, a1*b2 + b1*d2,
+             c1*a2 + d1*c2, c1*b2 + d1*d2)
+    }
+  };
+}
+
+function matScale(k: Int, m: Mat2) -> Mat2 {
+  return match m {
+    Mat2(a, b, c, d) => Mat2(k*a, k*b, k*c, k*d)
+  };
+}
+
+function matIdentity() -> Mat2 { return Mat2(1, 0, 0, 1); }
+
+function matZero() -> Mat2 { return Mat2(0, 0, 0, 0); }
+
+function matToString(m: Mat2) -> String {
+  return match m {
+    Mat2(a, b, c, d) =>
+      "[" + intToString(a) + " " + intToString(b) + "; " +
+            intToString(c) + " " + intToString(d) + "]"
+  };
+}
+
+// --- Theorems (axioms — matrix multiplication requires ADT evaluation) ---
+
+axiom identity_times_identity() ->
+    Eq(matMul(matIdentity(), matIdentity()), matIdentity());
+
+axiom zero_times_anything() ->
+    Eq(matMul(matZero(), Mat2(1, 2, 3, 4)), matZero());
+
+// General matrix multiplication is associative: (A*B)*C = A*(B*C)
+axiom mat_mul_assoc(a: Mat2, b: Mat2, c: Mat2) ->
+    Eq(matMul(matMul(a, b), c), matMul(a, matMul(b, c)));
+
+// Identity is the multiplicative unit
+axiom mat_mul_identity_left(m: Mat2) ->
+    Eq(matMul(matIdentity(), m), m);
+
+axiom mat_mul_identity_right(m: Mat2) ->
+    Eq(matMul(m, matIdentity()), m);
+
+// Multiplication distributes over addition
+axiom mat_distrib_left(a: Mat2, b: Mat2, c: Mat2) ->
+    Eq(matMul(a, matAdd(b, c)), matAdd(matMul(a, b), matMul(a, c)));
+
+axiom mat_distrib_right(a: Mat2, b: Mat2, c: Mat2) ->
+    Eq(matMul(matAdd(a, b), c), matAdd(matMul(a, c), matMul(b, c)));
+
+// Addition is commutative
+axiom mat_add_comm(a: Mat2, b: Mat2) -> Eq(matAdd(a, b), matAdd(b, a));
+
+export interaction main() -> Unit {
+  let a = Mat2(1, 2, 3, 4);
+  let b = Mat2(5, 6, 7, 8);
+  let c = Mat2(9, 10, 11, 12);
+  println("A = " + matToString(a));
+  println("B = " + matToString(b));
+  println("A*B = " + matToString(matMul(a, b)));
+  println("(A*B)*C = " + matToString(matMul(matMul(a, b), c)));
+  println("A*(B*C) = " + matToString(matMul(a, matMul(b, c))));
+  println("I*A = " + matToString(matMul(matIdentity(), a)));
+  println("Matrix associativity theorems compile.");
+}

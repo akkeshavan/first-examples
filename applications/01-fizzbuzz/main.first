@@ -1,0 +1,14 @@
+import "Prelude"
+
+export interaction main() -> Unit {
+  for i in 1..=100 {
+    let fizz = i % 3 == 0;
+    let buzz = i % 5 == 0;
+    let r =
+      if (fizz && buzz) { "FizzBuzz" }
+      else if (fizz)    { "Fizz" }
+      else if (buzz)    { "Buzz" }
+      else              { intToString(i) };
+    println(r);
+  }
+}
