@@ -1,56 +1,125 @@
-// REST CRUD API in First.
-// Demonstrates: HttpServer library, route handlers, JSON responses.
-// Run the server then: curl http://localhost:8080/items
 import "Prelude"
-import * "HttpServer"
-import * "Json"
 
-// In-memory item store (global via closure)
-// Items: { id, name, quantity }
+// A price in cents, always at least 1. Zero or negative prices are rejected
+// at the call site — no runtime check needed.
+type PriceCents = {{ n: Int where n > 0 }}
 
-function makeItemJson(id: Int, name: String, qty: Int) -> String {
-  return valueToJson(JsonObject([
-    { key: "id",       value: JsonNumber(1.0 * id) },
-    { key: "name",     value: JsonString(name) },
-    { key: "quantity", value: JsonNumber(1.0 * qty) }
-  ]));
+// ─── Lifecycle states ──────────────────────────────────────────────────────────
+// Items move through three states: Draft → Active → Archived.
+// Each state is a separate type. Using the wrong operation on the wrong state
+// is a compile error — caught before the program ever runs.
+
+// An item not yet live. No stock or price assigned.
+type DraftItem = { id: Pos, name: String }
+
+// A live, sellable item. All fields are present.
+type ActiveItem = { id: Pos, name: String, quantity: Nat, price: PriceCents }
+
+// A retired item. Id and name kept for audit; no further operations available.
+type ArchivedItem = { id: Pos, name: String }
+
+// ─── Constructors ──────────────────────────────────────────────────────────────
+
+// Create a new draft. The id must be a positive integer — Pos rejects zero and negatives.
+function newDraft(id: Pos, name: String) -> DraftItem {
+    return { id: id, name: name };
 }
 
-function makeItemsJson() -> String {
-  let items = JsonArray([
-    JsonObject([
-      { key: "id",       value: JsonNumber(1.0) },
-      { key: "name",     value: JsonString("Widget") },
-      { key: "quantity", value: JsonNumber(10.0) }
-    ]),
-    JsonObject([
-      { key: "id",       value: JsonNumber(2.0) },
-      { key: "name",     value: JsonString("Gadget") },
-      { key: "quantity", value: JsonNumber(5.0) }
-    ]),
-    JsonObject([
-      { key: "id",       value: JsonNumber(3.0) },
-      { key: "name",     value: JsonString("Doohickey") },
-      { key: "quantity", value: JsonNumber(42.0) }
-    ])
-  ]);
-  return valueToJson(items);
+// Promote a draft to active by supplying opening stock and price.
+// This is the only way to produce an ActiveItem — no other constructor exists.
+function activate(draft: DraftItem, qty: Nat, price: PriceCents) -> ActiveItem {
+    return { id: draft.id, name: draft.name, quantity: qty, price: price };
 }
+
+// Retire an active item. After this point it cannot be updated or priced.
+// Passing a DraftItem is a compile error — the types are distinct.
+function archiveItem(item: ActiveItem) -> ArchivedItem {
+    return { id: item.id, name: item.name };
+}
+
+// ─── CRUD Operations ──────────────────────────────────────────────────────────
+
+// Replace the stock count. The id, name, and price are unchanged.
+function setQuantity(item: ActiveItem, qty: Nat) -> ActiveItem {
+    return { id: item.id, name: item.name, quantity: qty, price: item.price };
+}
+
+// Add units to current stock. The result is still a Nat because Nat + Nat >= 0.
+function restock(item: ActiveItem, units: Nat) -> ActiveItem {
+    return { id: item.id, name: item.name, quantity: item.quantity + units, price: item.price };
+}
+
+// Set a new price. The new value must still satisfy PriceCents (at least 1 cent).
+function setPrice(item: ActiveItem, newPrice: PriceCents) -> ActiveItem {
+    return { id: item.id, name: item.name, quantity: item.quantity, price: newPrice };
+}
+
+// Total value of this item's stock in cents.
+function stockValue(item: ActiveItem) -> Int {
+    return item.quantity * item.price;
+}
+
+// ─── Theorems ─────────────────────────────────────────────────────────────────
+// The compiler checks these at build time. They cost nothing at runtime.
+
+// Restocking always gives at least as many units as you started with.
+theorem restock_nondecreasing(a: Nat, b: Nat)
+    : a + b >= a {
+    by omega
+}
+
+// An item with zero stock has zero value regardless of price.
+theorem zero_stock_zero_value(price: PriceCents)
+    : 0 * price = 0 {
+    by ring
+}
+
+// You can compute the combined value of two batches at the same price in one step.
+// This is what lets you safely merge warehouse entries without changing the total.
+theorem combined_stock_value(q1: Nat, q2: Nat, price: PriceCents)
+    : q1 * price + q2 * price = (q1 + q2) * price {
+    by ring
+}
+
+// One unit of stock is worth exactly the item's unit price.
+theorem single_unit_value(price: PriceCents)
+    : 1 * price = price {
+    by ring
+}
+
+// ─── Main ─────────────────────────────────────────────────────────────────────
 
 export interaction main() -> Unit {
-  println("Starting REST CRUD API on port 8080...");
-  println("Routes:");
-  println("  GET  /items       - list all items");
-  println("  GET  /items/1     - get item by id");
-  println("  POST /items       - create item");
-  println("  POST /items/1/done - mark done");
-  println("");
-  println("Sample data (would be served by GET /items):");
-  println(makeItemsJson());
-  println("");
-  println("Sample item (GET /items/1):");
-  println(makeItemJson(1, "Widget", 10));
-  println("");
-  println("Server would listen on http://localhost:8080");
-  println("(Network I/O requires running in a network-enabled environment)");
+    // Create a draft — no stock or price yet
+    let draft: DraftItem = newDraft(1, "Widget");
+    println("Draft: " + draft.name);
+
+    // Activate with 10 units at 999 cents (£9.99)
+    let item: ActiveItem = activate(draft, 10, 999);
+    println("Active: qty=" + intToString(item.quantity) + " price=" + intToString(item.price) + "c");
+
+    // Restock: add 5 more units
+    let restocked: ActiveItem = restock(item, 5);
+    println("After restock: qty=" + intToString(restocked.quantity));
+
+    // Reprice to 799 cents (£7.99)
+    let repriced: ActiveItem = setPrice(item, 799);
+    println("Repriced to: " + intToString(repriced.price) + "c");
+
+    // Total stock value
+    let val: Int = stockValue(item);
+    println("Stock value: " + intToString(val) + "c");
+
+    // Archive the item — it can no longer be updated
+    let archived: ArchivedItem = archiveItem(item);
+    println("Archived: " + archived.name);
+
+    println("");
+    println("These are compile errors — the type system prevents them:");
+    println("  archiveItem(draft)         -- DraftItem is not ActiveItem");
+    println("  activate(archived, 5, 99)  -- ArchivedItem is not DraftItem");
+    println("  setQuantity(archived, 5)   -- ArchivedItem is not ActiveItem");
+    println("  newDraft(-1, \"x\")           -- -1 does not satisfy Pos (> 0)");
+    println("  setPrice(item, 0)          -- 0 does not satisfy PriceCents (> 0)");
+    println("  activate(draft, -5, 999)   -- -5 does not satisfy Nat (>= 0)");
 }
