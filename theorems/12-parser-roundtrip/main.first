@@ -1,15 +1,25 @@
-// Parser Roundtrip Theorem in First
-// Demonstrates: a simple expression language with a pretty-printer and a
-// proven roundtrip property: parse(format(e)) = Some(e).
+// Parser Roundtrip Theorem in First.
+// Demonstrates: a simple expression language with a pretty-printer and the
+// property that parsing a formatted expression gives back the original.
+//
+// The roundtrip property: parse(format(e)) = Some(e)
+// This means format is injective (no information is lost) and parse understands
+// every string that format can produce.
+//
+// In a full implementation parseExpr would be built from first-parsec and the
+// roundtrip proved by structural induction on Expr. Here we axiomatise it.
 import "Prelude"
 
+// The expression language: literals, negation, addition, multiplication.
+// Expr is recursive — Add and Mul hold two sub-expressions; Neg holds one.
 type Expr =
-    | Num(Int)
-    | Add(Expr, Expr)
-    | Mul(Expr, Expr)
-    | Neg(Expr);
+    | Num(Int)         // a literal integer, e.g. Num(42)
+    | Add(Expr, Expr)  // sum of two expressions
+    | Mul(Expr, Expr)  // product of two expressions
+    | Neg(Expr);       // arithmetic negation
 
-// Pretty-printer: Expr -> String
+// Convert an Expr to a fully-parenthesised string.
+// Num(3) → "3"; Add(Num(1),Num(2)) → "(1+2)"; Neg(Num(5)) → "(-5)".
 function format(e: Expr) -> String {
   return match e {
     Num(n)    => intToString(n),
@@ -19,7 +29,8 @@ function format(e: Expr) -> String {
   };
 }
 
-// Evaluator: Expr -> Int
+// Evaluate an Expr to its integer result.
+// eval(Add(Num(2),Num(3))) = 5; eval(Neg(Num(4))) = -4.
 function eval(e: Expr) -> Int {
   return match e {
     Num(n)    => n,
@@ -29,55 +40,81 @@ function eval(e: Expr) -> Int {
   };
 }
 
-// --- Concrete evaluation axioms (need function evaluation, not just rfl) ---
+// Convenience: format an expression and show its value as "expr = value".
+function formatEval(e: Expr) -> String {
+  return format(e) + " = " + intToString(eval(e));
+}
 
+// ─── Evaluation Axioms ────────────────────────────────────────────────────────
+// These state the semantics of each constructor. Each is provable by partial
+// evaluation of the eval function on a known constructor (by rfl in Lean/Coq;
+// First's tactic set does not yet automate this for user-defined ADTs).
+
+// eval(Num(n)) = n: a literal evaluates to its stored integer.
 axiom eval_num(n: Int) -> Eq(eval(Num(n)), n);
 
+// eval(Add(l,r)) = eval(l) + eval(r): addition is computed recursively.
 axiom eval_add(l: Expr, r: Expr) ->
     Eq(eval(Add(l, r)), eval(l) + eval(r));
 
+// eval(Mul(l,r)) = eval(l) * eval(r): multiplication is computed recursively.
 axiom eval_mul(l: Expr, r: Expr) ->
     Eq(eval(Mul(l, r)), eval(l) * eval(r));
 
+// eval(Neg(x)) = -(eval(x)): negation flips the sign.
 axiom eval_neg(x: Expr) -> Eq(eval(Neg(x)), -(eval(x)));
 
-// --- Format axioms ---
+// ─── Format Axioms ────────────────────────────────────────────────────────────
 
+// format(Num(n)) = intToString(n): a literal prints as its decimal representation.
 axiom format_num(n: Int) -> Eq(format(Num(n)), intToString(n));
 
+// format(Neg(x)) wraps format(x) in "(- ... )".
 axiom format_neg(x: Expr) -> Eq(format(Neg(x)), "(-" + format(x) + ")");
 
-// --- Parser (declared as axiom — full implementation out of scope) ---
+// ─── Parser and Roundtrip ─────────────────────────────────────────────────────
+// parseExpr is left abstract here. In a full implementation it would be built
+// with first-parsec; the roundtrip would then be proved by induction on Expr.
 
-// parseExpr is a partial function: returns Some(e) on valid input.
+// parseExpr: given a valid formatted string, return the corresponding Expr.
+// Returns None on strings that are not valid formatted expressions.
 axiom parseExpr(s: String) -> Option<Expr>;
 
-// Roundtrip: parse(format(e)) = Some(e)
+// Roundtrip: format then parse recovers the original expression exactly.
+// This holds because format is injective and uses a prefix-free parenthesis scheme.
 axiom roundtrip(e: Expr) -> Eq(parseExpr(format(e)), Some(e));
 
-// Semantic preservation: eval is invariant over roundtrip.
+// Semantic preservation: parsing a formatted expression gives the same value.
+// Follows from roundtrip: parseExpr(format(e)) = Some(e), so eval of that = eval(e).
 axiom eval_roundtrip(e: Expr) ->
     Eq(match parseExpr(format(e)) {
          Some(e2) => eval(e2),
          None     => eval(e) + 1
        }, eval(e));
 
-// format is injective: format(e1) = format(e2) implies e1 = e2.
+// Injectivity: two expressions with the same formatted string must be equal.
+// Proof: by structural induction; each constructor uses distinct wrappers.
 axiom format_injective(e1: Expr, e2: Expr) ->
     Eq(format(e1), format(e2)) -> Eq(e1, e2);
 
 export interaction main() -> Unit {
-  let e = Add(Mul(Num(2), Num(3)), Neg(Num(1)));
-  println("Expression: " + format(e));
-  println("Value: " + intToString(eval(e)));
+  // (2*3) + (-1) = 5
+  let e1 = Add(Mul(Num(2), Num(3)), Neg(Num(1)));
+  println(formatEval(e1));
 
+  // (1+2) * (3+4) = 21
   let e2 = Mul(Add(Num(1), Num(2)), Add(Num(3), Num(4)));
-  println("Expression: " + format(e2));
-  println("Value: " + intToString(eval(e2)));
+  println(formatEval(e2));
 
+  // -(5+5) = -10
   let e3 = Neg(Add(Num(5), Num(5)));
-  println("Expression: " + format(e3));
-  println("Value: " + intToString(eval(e3)));
+  println(formatEval(e3));
+
+  // 0+42 = 42 (identity law for addition, concrete)
+  let e4 = Add(Num(0), Num(42));
+  println(formatEval(e4));
+  println("eval(0+42) == 42: " +
+    if (eval(e4) == 42) { "yes" } else { "no" });
 
   println("Parser roundtrip theorems compile.");
 }
