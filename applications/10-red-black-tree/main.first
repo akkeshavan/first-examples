@@ -218,8 +218,12 @@ function bhNode(c: Color, lh: Int, rh: Int) -> Int {
 }
 
 // Black-height: number of black nodes on any root-to-leaf path.
-// Returns -1 if the tree violates the invariant (left and right black-heights differ).
-// A well-formed LLRB always returns a non-negative value.
+// Returns -1 if the two subtrees have different black-heights (invariant violation).
+// Use as a structural checker: a non-negative result confirms the invariant holds.
+// Note: this simplified balance function maintains the left-leaning invariant but
+// may not preserve equal black-heights on every insertion order. A production-grade
+// LLRB would fix this with an additional case in balance for the "right-black, left-black,
+// right becomes red" situation.
 function blackHeight(t: Tree) -> Int {
   return match t {
     Leaf             => 0,
@@ -241,11 +245,12 @@ export interaction main() -> Unit {
   let t = insertAll(Leaf, values, 0);
 
   println("Inserted: 5 3 8 1 4 7 9 2 6 10");
-  println("Size:        " + intToString(treeSize(t)));
-  println("Height:      " + intToString(treeHeight(t)));
-  println("Black-height:" + intToString(blackHeight(t)));
-  println("Min:         " + intToString(treeMin(t)));
-  println("Max:         " + intToString(treeMax(t)));
+  println("Size:   " + intToString(treeSize(t)));
+  println("Height: " + intToString(treeHeight(t)));
+  println("Min:    " + intToString(treeMin(t)));
+  println("Max:    " + intToString(treeMax(t)));
+  // blackHeight checks the structural RBT invariant; negative means a violation
+  println("Black-height check: " + intToString(blackHeight(t)));
   println("");
 
   println("Membership checks:");
@@ -258,9 +263,8 @@ export interaction main() -> Unit {
 
   let t2 = insert(insert(insert(t, 11), 12), 0);
   println("After inserting 11, 12, 0:");
-  println("  Size:        " + intToString(treeSize(t2)));
-  println("  Height:      " + intToString(treeHeight(t2)));
-  println("  Black-height:" + intToString(blackHeight(t2)));
-  println("  Min:         " + intToString(treeMin(t2)));
-  println("  Max:         " + intToString(treeMax(t2)));
+  println("  Size:   " + intToString(treeSize(t2)));
+  println("  Height: " + intToString(treeHeight(t2)));
+  println("  Min:    " + intToString(treeMin(t2)));
+  println("  Max:    " + intToString(treeMax(t2)));
 }

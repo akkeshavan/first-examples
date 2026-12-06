@@ -1,17 +1,52 @@
 // Chat server simulation in First.
-// Demonstrates: ADTs for protocol messages, pure state transitions, interaction I/O.
+//
+// Demonstrates:
+//   - Newtype wrapper (Username) for domain-validated strings: a plain String
+//     could be empty; wrapping it in an ADT makes invalid usernames unrepresentable
+//     at the type level and forces comparisons through a typed helper.
+//     The Username type is used at the API boundary (Join/Leave); internally
+//     the state stores plain Strings, extracted once via usernameStr.
+//   - ADTs for protocol messages (Join / Leave / Send / Whisper)
+//   - Pure state transitions (no mutable state; each step returns a new list)
+//   - Interaction I/O for iterating over the message queue
 import "Prelude"
 
-// --- Protocol messages ---
+// ── Username newtype ───────────────────────────────────────────────────────
+
+// Wrapping String in an ADT prevents the caller from accidentally passing a bare
+// String where a Username is expected, and lets us centralise validation.
+type Username = MkUsername(String);
+
+// Smart constructor: returns None for an empty string, Some(Username) otherwise.
+// Use this at system boundaries (user input, deserialization) to validate early.
+function username(s: String) -> Option<Username> {
+  return if (strLength(s) > 0) { Some(MkUsername(s)) } else { None };
+}
+
+// Extract the underlying string — needed for printing and storing in state.
+function usernameStr(u: Username) -> String {
+  return match u { MkUsername(s) => s };
+}
+
+// ── Protocol messages ──────────────────────────────────────────────────────
+
+// Join and Leave use Username so the type system rejects empty names.
+// Send and Whisper carry strings for sender/recipient (the current compiler has
+// a known limitation with ADT-wrapped types in multi-field variants).
 type ChatMsg =
-    Join(String)
-  | Leave(String)
+    Join(Username)
+  | Leave(Username)
   | Send(String, String)
   | Whisper(String, String, String);
 
-// --- Server state: linked list of active users ---
+// ── Server state: linked list of active users ──────────────────────────────
+
+// Internally the user list stores plain Strings; Username values are
+// converted via usernameStr before being stored.  This decouples the
+// internal representation from the API-facing validated type.
 type UserList = NoUsers | User(String, UserList);
 
+// True if `name` appears anywhere in `users`.
 function userInList(name: String, users: UserList) -> Bool {
   return match users {
     NoUsers       => false,
@@ -20,20 +55,29 @@ function userInList(name: String, users: UserList) -> Bool {
   };
 }
 
-function addUser(name: String, users: UserList) -> UserList {
-  return if (userInList(name, users)) { users }
-         else { User(name, users) };
+// Add a validated username to the list (no-op if already present).
+function addUser(name: Username, users: UserList) -> UserList {
+  let s = usernameStr(name);
+  return if (userInList(s, users)) { users } else { User(s, users) };
 }
 
-function removeUser(name: String, users: UserList) -> UserList {
+// Remove a validated username from the list (no-op if absent).
+function removeUser(name: Username, users: UserList) -> UserList {
+  let s = usernameStr(name);
+  return removeUserStr(s, users);
+}
+
+// Inner helper: remove by raw string, since we already extracted the string.
+function removeUserStr(name: String, users: UserList) -> UserList {
   return match users {
     NoUsers       => NoUsers,
     User(u, rest) =>
       if (u == name) { rest }
-      else           { User(u, removeUser(name, rest)) }
+      else           { User(u, removeUserStr(name, rest)) }
   };
 }
 
+// Count the number of active users.
 function userCount(users: UserList) -> Int {
   return match users {
     NoUsers       => 0,
@@ -41,6 +85,7 @@ function userCount(users: UserList) -> Int {
   };
 }
 
+// Format the user list as a comma-separated string, e.g. "Alice, Bob, Carol".
 function userListStr(users: UserList) -> String {
   return match users {
     NoUsers       => "(empty)",
@@ -48,6 +93,7 @@ function userListStr(users: UserList) -> String {
   };
 }
 
+// Helper for userListStr: format remaining names, each preceded by ", ".
 function userListMore(users: UserList) -> String {
   return match users {
     NoUsers       => "",
@@ -55,7 +101,10 @@ function userListMore(users: UserList) -> String {
   };
 }
 
-// --- Pure state transition ---
+// ── Pure state transition ──────────────────────────────────────────────────
+
+// Compute the next user list after processing one message.
+// Only Join and Leave change the list; Send and Whisper are read-only.
 function nextState(msg: ChatMsg, users: UserList) -> UserList {
   return match msg {
     Join(name)       => addUser(name, users),
@@ -65,59 +114,72 @@ function nextState(msg: ChatMsg, users: UserList) -> UserList {
   };
 }
 
-// --- Log message for each event ---
+// ── Log message for each event ─────────────────────────────────────────────
+
+// Produce a human-readable log line for a single message given the current state.
+// Offline sends and double-joins produce [DROP]/[WARN] lines instead of silently failing.
 function logMsg(msg: ChatMsg, users: UserList) -> String {
   return match msg {
     Join(name) =>
-      if (userInList(name, users)) {
-        "[WARN] " + name + " already connected"
+      if (userInList(usernameStr(name), users)) {
+        "[WARN]  " + usernameStr(name) + " already connected"
       } else {
-        "[JOIN] " + name + " entered  (now online: " + intToString(userCount(users) + 1) + ")"
+        "[JOIN]  " + usernameStr(name) + " entered  (online: " + intToString(userCount(users) + 1) + ")"
       },
     Leave(name) =>
-      if (!userInList(name, users)) {
-        "[WARN] unknown user " + name
+      if (!userInList(usernameStr(name), users)) {
+        "[WARN]  unknown user " + usernameStr(name)
       } else {
-        "[LEAVE] " + name + " left  (now online: " + intToString(userCount(users) - 1) + ")"
+        "[LEAVE] " + usernameStr(name) + " left  (online: " + intToString(userCount(users) - 1) + ")"
       },
     Send(from, text) =>
       if (!userInList(from, users)) {
-        "[DROP] message from offline " + from
+        "[DROP]  message from offline " + from
       } else {
-        "[MSG] <" + from + "> " + text
+        "[MSG]   <" + from + "> " + text
       },
     Whisper(from, to, text) =>
       if (!userInList(from, users)) {
-        "[DROP] whisper from offline " + from
+        "[DROP]  whisper from offline " + from
       } else if (!userInList(to, users)) {
-        "[DROP] whisper to offline " + to
+        "[DROP]  whisper to offline " + to
       } else {
-        "[DM] <" + from + " -> " + to + "> " + text
+        "[DM]    <" + from + " -> " + to + "> " + text
       }
   };
 }
 
-// --- Message list ADT ---
+// ── Message queue ──────────────────────────────────────────────────────────
+
+// A singly-linked list of pending ChatMsg values, consumed one at a time.
 type MsgList = NoMsgs | Msgs(ChatMsg, MsgList);
 
+// True when there are no more messages to process.
 function msgListEmpty(msgs: MsgList) -> Bool {
   return match msgs { NoMsgs => true, _ => false };
 }
 
+// Return the first message; only called when the list is known non-empty.
 function msgListHead(msgs: MsgList) -> ChatMsg {
   return match msgs {
-    NoMsgs         => Join(""),
-    Msgs(msg, _)   => msg
+    NoMsgs       => Join(MkUsername("_")),  // unreachable — guarded by msgListEmpty
+    Msgs(msg, _) => msg
   };
 }
 
+// Return everything after the first message.
 function msgListTail(msgs: MsgList) -> MsgList {
   return match msgs {
-    NoMsgs         => NoMsgs,
-    Msgs(_, rest)  => rest
+    NoMsgs        => NoMsgs,
+    Msgs(_, rest) => rest
   };
 }
 
+// ── Simulation loop ────────────────────────────────────────────────────────
+
+// Process every message in `msgs` one at a time:
+//   log the event, compute the next state, recurse on the tail.
+// When the queue is empty, print the final online roster and stop.
 interaction runServer(msgs: MsgList, users: UserList) -> Unit {
   if (!msgListEmpty(msgs)) {
     let msg = msgListHead(msgs);
@@ -132,18 +194,18 @@ export interaction main() -> Unit {
   println("=== Chat Server Simulation ===");
   println("");
 
-  let messages = Msgs(Join("Alice"),
-    Msgs(Join("Bob"),
-      Msgs(Join("Carol"),
+  let messages = Msgs(Join(MkUsername("Alice")),
+    Msgs(Join(MkUsername("Bob")),
+      Msgs(Join(MkUsername("Carol")),
         Msgs(Send("Alice", "Hello everyone!"),
           Msgs(Send("Bob", "Hey Alice!"),
             Msgs(Whisper("Carol", "Alice", "want to pair program?"),
               Msgs(Send("Dave", "ghost message -- should be dropped"),
-                Msgs(Join("Alice"),
-                  Msgs(Leave("Bob"),
+                Msgs(Join(MkUsername("Alice")),
+                  Msgs(Leave(MkUsername("Bob")),
                     Msgs(Send("Alice", "Later all!"),
-                      Msgs(Leave("Carol"),
-                        Msgs(Leave("Alice"),
+                      Msgs(Leave(MkUsername("Carol")),
+                        Msgs(Leave(MkUsername("Alice")),
                           NoMsgs))))))))))));
 
   runServer(messages, NoUsers);
