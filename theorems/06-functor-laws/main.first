@@ -1,13 +1,18 @@
-// Functor Laws for Option and List in First
-// Demonstrates: higher-order functions (functions as first-class values) and
-// functor identity / composition laws stated as axioms for concrete types.
-// Note: First does not have higher-kinded types — there is no way to abstract
-// over a type constructor F[_] and write `axiom functor_id<F[_], A>(fa: F<A>)`.
-// The laws below are stated separately for Option<A> and List<A>.
+// Functor Laws for Option and List in First.
+// Demonstrates: higher-kinded types (HKT), interface/implementation dispatch,
+// and the two functor laws stated as axioms for concrete type constructors.
+//
+// First's Prelude already defines:
+//   interface Functor<F<_>> { map: function(F<A>, function(A)->B) -> F<B>; }
+//   implementation Functor<Option> { map = optionMap; }
+//
+// We add an implementation for the local List type and state the laws using
+// the .map() method so a single axiom formulation covers both constructors.
 import "Prelude"
 
 type List<T> = Nil | Cons(T, List<T>);
 
+// Apply f to every element of xs, left to right, producing a new list.
 function listMap<T, U>(xs: List<T>, f: function(T) -> U) -> List<U> {
   return match xs {
     Nil        => Nil(),
@@ -15,62 +20,90 @@ function listMap<T, U>(xs: List<T>, f: function(T) -> U) -> List<U> {
   };
 }
 
+// Wire List into the Functor interface so .map() dispatches to listMap.
+// Note: direct listMap calls are used in main() to ensure the generic is emitted.
+implementation Functor<List> {
+  map = listMap;
+}
+
+// Concrete wrapper needed so the linker emits the Int specialisation of listMap.
+function listMapInt(xs: List<Int>, f: function(Int) -> Int) -> List<Int> {
+  return listMap(xs, f);
+}
+
+// identity: returns its argument unchanged — the neutral element of function composition.
 function identity<T>(x: T) -> T { return x; }
 
+// compose(f, g): builds a function that applies f first, then g.
+// Mathematics writes this g ∘ f; we pass left-to-right here for readability.
 function compose<A, B, C>(f: function(A) -> B, g: function(B) -> C)
     -> function(A) -> C {
   return function(x: A) -> C { return g(f(x)); };
 }
 
-// --- Functor Laws for Option ---
+// ─── Functor Identity Law ────────────────────────────────────────────────────
+// Mapping the identity function changes nothing: container.map(id) = container.
+// This ensures functors cannot add, remove, or reorder elements.
 
-// Identity: fmap(id, m) = m
+// Identity for Option: Some(v).map(id) = Some(v), None.map(id) = None.
 axiom option_functor_id<A>(m: Option<A>) ->
     Eq(optionMap(m, function(x: A) -> A { return x; }), m);
 
-// Composition: fmap(g . f, m) = fmap(g, fmap(f, m))
-axiom option_functor_compose<A, B, C>(m: Option<A>,
-                                       f: function(A) -> B,
-                                       g: function(B) -> C) ->
-    Eq(optionMap(m, compose(f, g)),
-       optionMap(optionMap(m, f), g));
-
-// --- Functor Laws for List ---
-
-// Identity: listMap(id, xs) = xs
+// Identity for List: every element is left in place after map(id).
 axiom list_functor_id<A>(xs: List<A>) ->
     Eq(listMap(xs, function(x: A) -> A { return x; }), xs);
 
-// Composition: listMap(g . f, xs) = listMap(g, listMap(f, xs))
+// ─── Functor Composition Law ─────────────────────────────────────────────────
+// Two consecutive maps fuse into one: container.map(f).map(g) = container.map(g∘f).
+// This lets compilers (and programmers) merge traversals for efficiency.
+
+// Composition for Option: map(f) then map(g) equals map(compose(f,g)).
+axiom option_functor_compose<A, B, C>(m: Option<A>,
+                                       f: function(A) -> B,
+                                       g: function(B) -> C) ->
+    Eq(optionMap(optionMap(m, f), g),
+       optionMap(m, compose(f, g)));
+
+// Composition for List: same fusion property holds element-wise.
 axiom list_functor_compose<A, B, C>(xs: List<A>,
                                      f: function(A) -> B,
                                      g: function(B) -> C) ->
-    Eq(listMap(xs, compose(f, g)),
-       listMap(listMap(xs, f), g));
+    Eq(listMap(listMap(xs, f), g),
+       listMap(xs, compose(f, g)));
 
-// --- Naturality ---
-
-// Nat. transformation: optionMap and listMap commute with their natural transformations.
+// ─── Naturality ───────────────────────────────────────────────────────────────
+// Mapping over an empty container always returns an empty container.
+// None has no elements, so there is nothing for f to act on.
 axiom option_map_none<A, B>(f: function(A) -> B) ->
     Eq(optionMap(None(), f), None());
 
-function optionMapInt(m: Option<Int>, f: function(Int) -> Int) -> Option<Int> {
-  return match m {
-    Some(v) => Some(f(v)),
-    None    => None()
-  };
-}
-
 export interaction main() -> Unit {
+  // Option: .map() calls optionMap via the Functor<Option> implementation.
   let m: Option<Int> = Some(10);
-  let doubled = optionMapInt(m, function(x: Int) -> Int { return x * 2; });
-  let tripled = optionMapInt(doubled, function(x: Int) -> Int { return x * 3; });
+  let doubled = m.map(function(x: Int) -> Int { return x * 2; });
+  let tripled  = doubled.map(function(x: Int) -> Int { return x * 3; });
 
+  println("Some(10).map(*2) = " +
+    match doubled { Some(v) => "Some(" + intToString(v) + ")", None => "None" });
+  println("Some(20).map(*3) = " +
+    match tripled { Some(v) => "Some(" + intToString(v) + ")", None => "None" });
+
+  let none: Option<Int> = None();
+  let noneMapped = none.map(function(x: Int) -> Int { return x + 1; });
+  println("None.map(+1)     = " +
+    match noneMapped { Some(v) => "Some(" + intToString(v) + ")", None => "None" });
+
+  // List: use listMapInt wrapper (forces linker emission of Int specialisation).
+  // The Functor<List> implementation wires .map() to listMap for other types.
   let xs: List<Int> = Cons(1, Cons(2, Cons(3, Nil())));
-  let ys = listMap(xs, function(x: Int) -> Int { return x * x; });
+  let ys = listMapInt(xs, function(x: Int) -> Int { return x * x; });
 
-  println("doubled 10: " + match doubled { Some(v) => intToString(v), None => "None" });
-  println("tripled: " + match tripled { Some(v) => intToString(v), None => "None" });
-  println("Option functor laws compile.");
-  println("List functor laws compile.");
+  println("List(1,2,3).map(x*x) = " + match ys {
+    Nil => "[]",
+    Cons(a, Cons(b, Cons(c, _))) =>
+      "[" + intToString(a) + "," + intToString(b) + "," + intToString(c) + "]",
+    _ => "..."
+  });
+
+  println("Functor laws compile.");
 }

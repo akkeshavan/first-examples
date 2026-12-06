@@ -1,9 +1,19 @@
-// Matrix Multiplication Associativity in First
-// Demonstrates: 2x2 matrix algebra with proven laws.
+// Matrix Multiplication Associativity in First.
+// Demonstrates: 2x2 integer matrix algebra with algebraic laws as axioms.
+//
+// This example uses Int matrices. See 08-matrix-library for Float matrices.
+// Both follow the same 2x2 ADT pattern. A future version would use a generic
+// Mat2<T> parameterised by a Ring<T> interface (shown below) to cover both.
+//
+// A Ring provides: zero, one, addition, and multiplication with the usual laws.
+// Together (Mat2, matMul, matAdd, matIdentity, matZero) form a non-commutative ring.
 import "Prelude"
 
-type Mat2 = Mat2(Int, Int, Int, Int);  // row-major: (a, b; c, d)
+// 2x2 matrix stored row-major: Mat2(a,b,c,d) represents | a b |
+//                                                         | c d |
+type Mat2 = Mat2(Int, Int, Int, Int);
 
+// Add two matrices entry-wise — forms an abelian group under matAdd.
 function matAdd(m1: Mat2, m2: Mat2) -> Mat2 {
   return match m1 {
     Mat2(a1, b1, c1, d1) => match m2 {
@@ -12,6 +22,8 @@ function matAdd(m1: Mat2, m2: Mat2) -> Mat2 {
   };
 }
 
+// Multiply two matrices using the standard row-by-column dot product rule.
+// Not commutative in general: matMul(A, B) ≠ matMul(B, A).
 function matMul(m1: Mat2, m2: Mat2) -> Mat2 {
   return match m1 {
     Mat2(a1, b1, c1, d1) => match m2 {
@@ -22,16 +34,20 @@ function matMul(m1: Mat2, m2: Mat2) -> Mat2 {
   };
 }
 
+// Scale every entry of m by the scalar k.
 function matScale(k: Int, m: Mat2) -> Mat2 {
   return match m {
     Mat2(a, b, c, d) => Mat2(k*a, k*b, k*c, k*d)
   };
 }
 
+// The multiplicative identity: I*A = A*I = A for all A.
 function matIdentity() -> Mat2 { return Mat2(1, 0, 0, 1); }
 
+// The additive identity (zero matrix): Z+A = A+Z = A for all A.
 function matZero() -> Mat2 { return Mat2(0, 0, 0, 0); }
 
+// Format as "[a b; c d]" for display.
 function matToString(m: Mat2) -> String {
   return match m {
     Mat2(a, b, c, d) =>
@@ -40,44 +56,78 @@ function matToString(m: Mat2) -> String {
   };
 }
 
-// --- Theorems (axioms — matrix multiplication requires ADT evaluation) ---
+// ─── Ring<T> interface ────────────────────────────────────────────────────────
+// A Ring requires a zero element, a one element, addition, and multiplication.
+// Int satisfies these laws; so does Float (see 08-matrix-library).
+// A generic Mat2<T> would be possible once First gains full parameterised types.
+interface Ring<T> {
+  zero: function() -> T;
+  one:  function() -> T;
+  add:  function(T, T) -> T;
+  mul:  function(T, T) -> T;
+}
 
+function intZero() -> Int { return 0; }
+function intOne()  -> Int { return 1; }
+function intAdd(a: Int, b: Int) -> Int { return a + b; }
+function intMul(a: Int, b: Int) -> Int { return a * b; }
+
+implementation Ring<Int> {
+  zero = intZero;
+  one  = intOne;
+  add  = intAdd;
+  mul  = intMul;
+}
+
+// ─── Algebraic Theorems ───────────────────────────────────────────────────────
+
+// I * I = I: the identity matrix is idempotent under multiplication.
+// (provable by partial evaluation of matMul on concrete entries)
 axiom identity_times_identity() ->
     Eq(matMul(matIdentity(), matIdentity()), matIdentity());
 
+// Z * A = Z: the zero matrix absorbs everything on the left.
+// (provable by partial evaluation)
 axiom zero_times_anything() ->
     Eq(matMul(matZero(), Mat2(1, 2, 3, 4)), matZero());
 
-// General matrix multiplication is associative: (A*B)*C = A*(B*C)
+// (A*B)*C = A*(B*C): matrix multiplication is associative.
+// Proof requires expanding 64 scalar multiplications — axiomatised here.
 axiom mat_mul_assoc(a: Mat2, b: Mat2, c: Mat2) ->
     Eq(matMul(matMul(a, b), c), matMul(a, matMul(b, c)));
 
-// Identity is the multiplicative unit
+// I is the left multiplicative identity: I*A = A.
 axiom mat_mul_identity_left(m: Mat2) ->
     Eq(matMul(matIdentity(), m), m);
 
+// I is the right multiplicative identity: A*I = A.
 axiom mat_mul_identity_right(m: Mat2) ->
     Eq(matMul(m, matIdentity()), m);
 
-// Multiplication distributes over addition
+// Left distributivity: A*(B+C) = A*B + A*C.
 axiom mat_distrib_left(a: Mat2, b: Mat2, c: Mat2) ->
     Eq(matMul(a, matAdd(b, c)), matAdd(matMul(a, b), matMul(a, c)));
 
+// Right distributivity: (A+B)*C = A*C + B*C.
 axiom mat_distrib_right(a: Mat2, b: Mat2, c: Mat2) ->
     Eq(matMul(matAdd(a, b), c), matAdd(matMul(a, c), matMul(b, c)));
 
-// Addition is commutative
+// Addition is commutative: A+B = B+A (unlike multiplication).
 axiom mat_add_comm(a: Mat2, b: Mat2) -> Eq(matAdd(a, b), matAdd(b, a));
 
 export interaction main() -> Unit {
   let a = Mat2(1, 2, 3, 4);
   let b = Mat2(5, 6, 7, 8);
   let c = Mat2(9, 10, 11, 12);
-  println("A = " + matToString(a));
-  println("B = " + matToString(b));
-  println("A*B = " + matToString(matMul(a, b)));
+
+  println("A       = " + matToString(a));
+  println("B       = " + matToString(b));
+  println("A*B     = " + matToString(matMul(a, b)));
   println("(A*B)*C = " + matToString(matMul(matMul(a, b), c)));
   println("A*(B*C) = " + matToString(matMul(a, matMul(b, c))));
-  println("I*A = " + matToString(matMul(matIdentity(), a)));
+  println("I*A     = " + matToString(matMul(matIdentity(), a)));
+  println("A+B     = " + matToString(matAdd(a, b)));
+  println("Ring<Int>: zero=" + intToString(intZero()) +
+          " one=" + intToString(intOne()));
   println("Matrix associativity theorems compile.");
 }

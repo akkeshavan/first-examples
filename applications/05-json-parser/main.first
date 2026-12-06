@@ -1,26 +1,83 @@
-// JSON parser example in First.
-// Demonstrates: Json library, parseJson, field access, serialization.
+// JSON parsing and serialization in First.
+// Demonstrates: parsing JSON strings, field access, building JSON values,
+// mapping parsed data into typed First records, and refinement types on
+// values extracted from JSON.
 import "Prelude"
 import * "Json"
 
+// A concrete First type that JSON data maps into.
+// Using a named record makes the parsed data statically typed.
+type User = { name: String, age: Int, active: Bool };
+
+// Age must be a reasonable human age; Z3 checks this at compile time for
+// literals, and we guard runtime values in parseUser below.
+type Age = {{ n: Int where n >= 0 && n <= 150 }};
+
+// --- Safely extract a User from a parsed JSON handle ---
+// Returns Ok(User) if all fields are present and well-typed,
+// Err(message) if any field is missing or has the wrong type.
+// This shows the idiomatic pattern for mapping JSON → a typed First record:
+// extract each field one at a time, guard with isNull checks, then assemble.
+function parseUser(h: JsonHandle) -> Result<User, String> {
+  // getField returns a null handle if the key is absent; check with isNull.
+  let nameH   = getField(h, "name");
+  let ageH    = getField(h, "age");
+  let activeH = getField(h, "active");
+
+  return if (isNull(nameH))   { Err("missing field: name") }
+  else if (isNull(ageH))      { Err("missing field: age") }
+  else if (isNull(activeH))   { Err("missing field: active") }
+  else if (!isStr(nameH))     { Err("name must be a string") }
+  else if (!isNum(ageH))      { Err("age must be a number") }
+  else if (!isBool(activeH))  { Err("active must be a bool") }
+  else {
+    let n = getStr(nameH);
+    let a = floatToInt(getNum(ageH));
+    let b = getBool(activeH);
+    // Guard the runtime age value: Z3 only checks literals, so we validate here.
+    if (a < 0 || a > 150) { Err("age out of range: " + intToString(a)) }
+    else { Ok({ name: n, age: a, active: b }) }
+  };
+}
+
+function userToString(u: User) -> String {
+  return u.name + " (age " + intToString(u.age) + ", " +
+         if (u.active) { "active" } else { "inactive" } + ")";
+}
+
 export interaction main() -> Unit {
-  // Parse a JSON object
+  // --- Parse a JSON object into a typed First record ---
+  // parseJson turns a JSON string into an opaque JsonHandle;
+  // getField / getStr / getNum / getBool extract fields from it.
   let raw = "{\"name\":\"Alice\",\"age\":30,\"active\":true}";
-  let obj = parseJson(raw);
+  println("Raw JSON: " + raw);
 
-  println("Parsed JSON object:");
-  println("  raw: " + raw);
-  println("  name:   " + getStr(getField(obj, "name")));
-  let age = getNum(getField(obj, "age"));
-  println("  age:    " + floatToString(age));
-  let active = getBool(getField(obj, "active"));
-  println("  active: " + if (active) { "true" } else { "false" });
+  match parseUser(parseJson(raw)) {
+    Ok(u)  => println("Parsed: " + userToString(u)),
+    Err(e) => println("Error: " + e)
+  };
 
-  // Build and serialize a JSON value using JsonValue ADT
-  let obj2 = JsonObject([
-    { key: "lang", value: JsonString("First") },
-    { key: "version", value: JsonNumber(0.3) },
-    { key: "typed", value: JsonBool(true) },
+  // Show what happens on a bad payload (missing field)
+  let bad1 = "{\"name\":\"Bob\"}";
+  match parseUser(parseJson(bad1)) {
+    Ok(u)  => println("Parsed: " + userToString(u)),
+    Err(e) => println("Missing field caught: " + e)
+  };
+
+  // Show what happens on a bad payload (wrong type)
+  let bad2 = "{\"name\":42,\"age\":25,\"active\":true}";
+  match parseUser(parseJson(bad2)) {
+    Ok(u)  => println("Parsed: " + userToString(u)),
+    Err(e) => println("Type error caught: " + e)
+  };
+
+  // --- Build and serialize a JSON value with the JsonValue ADT ---
+  // JsonObject / JsonArray / JsonString / JsonNumber / JsonBool let you
+  // construct a JSON tree in memory and then render it with valueToJson.
+  let obj = JsonObject([
+    { key: "lang",     value: JsonString("First") },
+    { key: "version",  value: JsonNumber(0.6) },
+    { key: "typed",    value: JsonBool(true) },
     { key: "features", value: JsonArray([
         JsonString("refinement-types"),
         JsonString("dependent-types"),
@@ -28,12 +85,13 @@ export interaction main() -> Unit {
       ])
     }
   ]);
-  println("Built JSON:");
-  println("  " + valueToJson(obj2));
+  println("Built JSON: " + valueToJson(obj));
 
-  // Parse and re-serialize
+  // --- Parse an array and re-serialize it ---
+  // toJson turns a JsonHandle back to a compact string;
+  // formatJson adds indentation for readability.
   let arr = parseJson("[10, 20, 30, 40, 50]");
-  println("Parsed array: " + toJson(arr));
+  println("Roundtrip: " + toJson(arr));
   println("Formatted:");
   println(formatJson(arr));
 }

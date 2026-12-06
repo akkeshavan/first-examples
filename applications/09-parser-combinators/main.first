@@ -1,77 +1,128 @@
-// Parser combinators in First.
-// Demonstrates: ADTs, recursive descent, combinators as functions.
+// Parser Combinators in First
+//
+// A parser combinator is a function that:
+//   - takes a string as input
+//   - returns either (matched value, remaining input) on success, or an error message on failure
+//
+// The power comes from composition: small parsers combine into larger ones.
+//   pSeq(p1, p2)  — run p1, then run p2 on whatever p1 left over
+//   pOr(p1, p2)   — try p1; if it fails, try p2 on the original input
+//
+// ParseResult carries either a matched string and the leftover input (POk),
+// or an error message (PFail). This is equivalent to Result<(value, rest), msg>
+// — a parameterised pair — but First spells it out explicitly as an ADT.
+//
+// Demonstrates: ADTs, recursive descent, combinators as first-class functions.
 import "Prelude"
 import * "Strings"
 
-// A parse result: success carries (matched value, remaining input), failure carries message.
-type ParseResult = Success(String, String) | Failure(String);
+// A parse result: success carries the matched value and the remaining input;
+// failure carries a human-readable error message.
+type ParseResult = POk(String, String) | PFail(String);
 
-// Match a single expected character (single-char string).
+// ── Primitive parsers ─────────────────────────────────────────────────────
+
+// Match a single expected character (a one-char string).
+// Succeeds if the first character of input equals expected.
 function charParser(expected: String, input: String) -> ParseResult {
   return if (length(input) == 0) {
-    Failure("Unexpected end of input, expected: " + expected)
+    PFail("Unexpected end of input, expected: " + expected)
   } else if (substring(input, 0, 1) == expected) {
-    Success(expected, substring(input, 1, length(input)))
+    POk(expected, substring(input, 1, length(input)))
   } else {
-    Failure("Expected '" + expected + "' but got '" + substring(input, 0, 1) + "'")
+    PFail("Expected '" + expected + "' but got '" + substring(input, 0, 1) + "'")
   };
 }
 
-// Match a digit character.
+// Match a single decimal digit (characters '0'–'9').
 function digitParser(input: String) -> ParseResult {
   return if (length(input) == 0) {
-    Failure("Unexpected end of input, expected digit")
+    PFail("Unexpected end of input, expected digit")
   } else {
     let code = strCharAt(input, 0);
     if (code >= 48 && code <= 57) {
-      Success(substring(input, 0, 1), substring(input, 1, length(input)))
+      POk(substring(input, 0, 1), substring(input, 1, length(input)))
     } else {
-      Failure("Expected digit but got '" + substring(input, 0, 1) + "'")
+      PFail("Expected digit but got '" + substring(input, 0, 1) + "'")
     }
   };
 }
 
-// Match one or more digits (greedy).
+// Match one or more consecutive digits (greedy — takes as many as possible).
+// Returns the whole run as a single string, e.g. "123" from "123+4".
 function digitsParser(input: String) -> ParseResult {
   return match digitParser(input) {
-    Failure(e)       => Failure(e),
-    Success(d, rest) => digitsMore(d, rest)
+    PFail(e)       => PFail(e),
+    POk(d, rest) => digitsMore(d, rest)
   };
 }
 
+// Keep consuming digits until none remain. Called by digitsParser once the
+// first digit has been confirmed.
 function digitsMore(acc: String, input: String) -> ParseResult {
   return match digitParser(input) {
-    Failure(_)       => Success(acc, input),
-    Success(d, rest) => digitsMore(acc + d, rest)
+    PFail(_)       => POk(acc, input),
+    POk(d, rest) => digitsMore(acc + d, rest)
   };
 }
 
-// Match a literal string prefix.
+// Match an exact literal string at the start of input.
+// E.g. literal("true", "true!") succeeds; literal("true", "false") fails.
 function literal(expected: String, input: String) -> ParseResult {
   return literalLoop(expected, input, 0, length(expected));
 }
 
+// Walk through expected character by character, checking each matches input.
 function literalLoop(expected: String, input: String, i: Int, n: Int) -> ParseResult {
   return if (i == n) {
-    Success(expected, substring(input, n, length(input)))
+    POk(expected, substring(input, n, length(input)))
   } else if (i >= length(input)) {
-    Failure("Unexpected end of input, expected: " + expected)
+    PFail("Unexpected end of input, expected: " + expected)
   } else if (substring(input, i, i+1) == substring(expected, i, i+1)) {
     literalLoop(expected, input, i+1, n)
   } else {
-    Failure("Expected '" + expected + "'")
+    PFail("Expected '" + expected + "'")
   };
 }
 
-// Match "true" or "false".
+// ── Combinators ───────────────────────────────────────────────────────────
+
+// pOr (choice): try p1 on input; if it fails, try p2 on the same input.
+// Only one parser is applied; they are independent alternatives.
+function pOr(p1: function(String) -> ParseResult,
+             p2: function(String) -> ParseResult,
+             input: String) -> ParseResult {
+  return match p1(input) {
+    PFail(_)       => p2(input),
+    POk(v, rest) => POk(v, rest)
+  };
+}
+
+// pSeq (sequence): run p1 on input; if it succeeds, run p2 on what p1 left over.
+// Returns the concatenation of both matched values so callers see one combined result.
+function pSeq(p1: function(String) -> ParseResult,
+              p2: function(String) -> ParseResult,
+              input: String) -> ParseResult {
+  return match p1(input) {
+    PFail(e)         => PFail(e),
+    POk(v1, rest1) => match p2(rest1) {
+      PFail(e)         => PFail(e),
+      POk(v2, rest2) => POk(v1 + v2, rest2)
+    }
+  };
+}
+
+// Match "true" or "false" using pOr — the canonical choice combinator.
 function boolParser(input: String) -> ParseResult {
-  return match literal("true", input) {
-    Success(v, rest) => Success(v, rest),
-    Failure(_)       => literal("false", input)
-  };
+  return pOr(
+    function(s: String) -> ParseResult { return literal("true", s); },
+    function(s: String) -> ParseResult { return literal("false", s); },
+    input
+  );
 }
 
-// Skip leading spaces.
+// Consume and discard any leading space characters, returning the trimmed string.
+// Not a ParseResult combinator — it just normalises the input before parsing.
 function skipSpaces(input: String) -> String {
   return if (length(input) == 0) {
     input
@@ -82,39 +133,48 @@ function skipSpaces(input: String) -> String {
   };
 }
 
-// Match an identifier: letter followed by alphanumerics.
+// ── Identifier parser ─────────────────────────────────────────────────────
+
+// True if the character code is an ASCII letter (a–z or A–Z).
 function letterCode(c: Int) -> Bool {
   return (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 }
 
+// True if the character code is a letter, digit, or underscore.
 function alphaNumCode(c: Int) -> Bool {
   return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95;
 }
 
+// Match an identifier: must start with a letter, followed by zero or more
+// letters, digits, or underscores. E.g. "hello", "x1", "my_var".
 function identParser(input: String) -> ParseResult {
   return if (length(input) == 0) {
-    Failure("Unexpected end of input, expected identifier")
+    PFail("Unexpected end of input, expected identifier")
   } else if (letterCode(strCharAt(input, 0))) {
     identMore(substring(input, 0, 1), substring(input, 1, length(input)))
   } else {
-    Failure("Expected letter but got '" + substring(input, 0, 1) + "'")
+    PFail("Expected letter but got '" + substring(input, 0, 1) + "'")
   };
 }
 
+// Keep consuming alphanumeric/underscore characters until the run ends.
 function identMore(acc: String, input: String) -> ParseResult {
   return if (length(input) == 0) {
-    Success(acc, input)
+    POk(acc, input)
   } else if (alphaNumCode(strCharAt(input, 0))) {
     identMore(acc + substring(input, 0, 1), substring(input, 1, length(input)))
   } else {
-    Success(acc, input)
+    POk(acc, input)
   };
 }
 
+// ── Helpers ───────────────────────────────────────────────────────────────
+
+// Format a ParseResult as a human-readable string for display.
 function resultStr(r: ParseResult) -> String {
   return match r {
-    Success(value, rest) => "Ok(\"" + value + "\") rest=\"" + rest + "\"",
-    Failure(msg)         => "Err: " + msg
+    POk(value, rest) => "Ok(\"" + value + "\") rest=\"" + rest + "\"",
+    PFail(msg)       => "Err: " + msg
   };
 }
 
@@ -126,23 +186,56 @@ export interaction main() -> Unit {
   println("=== Parser Combinators ===");
   println("");
 
+  println("-- Primitive parsers --");
   showResult("digit('3abc')",   digitParser("3abc"));
   showResult("digit('x')",      digitParser("x"));
   showResult("digits('123+4')", digitsParser("123+4"));
   showResult("digits('')",      digitsParser(""));
 
+  println("");
+  println("-- Literal and bool --");
   showResult("literal('true',  'true!')",  literal("true", "true!"));
   showResult("literal('true',  'false')",  literal("true", "false"));
   showResult("bool('false ...')", boolParser("false ..."));
   showResult("bool('true')",      boolParser("true"));
   showResult("bool('xyz')",       boolParser("xyz"));
 
+  println("");
+  println("-- pSeq (sequence combinator) --");
+  showResult("pSeq(char '(', digits) on '(42)'",
+    pSeq(
+      function(s: String) -> ParseResult { return charParser("(", s); },
+      function(s: String) -> ParseResult { return digitsParser(s); },
+      "(42)"
+    )
+  );
+  showResult("pSeq(char '(', digits) on '(abc)'",
+    pSeq(
+      function(s: String) -> ParseResult { return charParser("(", s); },
+      function(s: String) -> ParseResult { return digitsParser(s); },
+      "(abc)"
+    )
+  );
+
+  println("");
+  println("-- pOr (choice combinator) --");
+  showResult("pOr(literal 'yes', literal 'no') on 'no!'",
+    pOr(
+      function(s: String) -> ParseResult { return literal("yes", s); },
+      function(s: String) -> ParseResult { return literal("no", s); },
+      "no!"
+    )
+  );
+
+  println("");
+  println("-- Misc --");
   showResult("char('(' in '(a)')", charParser("(", "(a)"));
   showResult("char('(' in 'a)')",  charParser("(", "a)"));
-
   let spaced = skipSpaces("   42");
   showResult("digits(skipSpaces('   42'))", digitsParser(spaced));
 
+  println("");
+  println("-- Identifier parser --");
   showResult("ident('hello world')", identParser("hello world"));
   showResult("ident('_bad')",        identParser("_bad"));
   showResult("ident('x1 + 2')",      identParser("x1 + 2"));

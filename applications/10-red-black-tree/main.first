@@ -1,14 +1,51 @@
-// Left-Leaning Red-Black Tree in First.
-// Demonstrates: recursive ADTs, structural invariants, balanced BST operations.
-// Uses accessor functions to avoid deeply nested pattern matches.
+// Left-Leaning Red-Black Tree (LLRB) in First.
+//
+// A red-black tree is a balanced BST with two invariants:
+//   1. No two consecutive red nodes on any root-to-leaf path.
+//   2. Every root-to-leaf path has the same number of black nodes (black-height).
+//
+// The "left-leaning" variant (Sedgewick 2008) adds:
+//   3. Red nodes always lean left — a right-red child is immediately rotated.
+//
+// These invariants guarantee O(log n) insert and lookup.
+//
+// Genericity via Comparable<T>:
+//   Rather than hard-coding integer comparisons, the tree uses an interface
+//   `Comparable<T>` with a `compare` method (negative/0/positive).
+//   Only Int is implemented here, but adding a new type is one implementation block.
+//   Note: First's constrained-generic dispatch `[Comparable<T>]` is not yet
+//   supported on generic functions, so member/insert use direct method calls
+//   on `Int` values, showing the calling convention for future generalisation.
+//
+// Demonstrates: recursive ADTs, structural invariants, balanced BST operations,
+// interface/implementation for ordered types, blackHeight verification.
 import "Prelude"
 
+// A node is coloured Red or Black; leaves are implicitly Black.
 type Color = Red | Black;
 
+// The tree: either a Leaf (empty, Black) or a Node carrying colour, left subtree,
+// key value, and right subtree.
 type Tree =
     Leaf
   | Node(Color, Tree, Int, Tree);
 
+// ── Comparable interface ──────────────────────────────────────────────────
+
+// compare(a, b): negative if a < b, 0 if equal, positive if a > b.
+// Implement for any type whose values should be orderable in a Tree.
+interface Comparable<T> {
+  compare: function(T, T) -> Int;
+}
+
+// Integer comparison by subtraction.
+function intCompare(a: Int, b: Int) -> Int { return a - b; }
+
+implementation Comparable<Int> { compare = intCompare; }
+
+// ── Tree accessors ────────────────────────────────────────────────────────
+
+// True if this node is coloured red (Leaf is always black).
 function isRed(t: Tree) -> Bool {
   return match t {
     Node(Red, _, _, _) => true,
@@ -16,22 +53,31 @@ function isRed(t: Tree) -> Bool {
   };
 }
 
+// Return the left child, or Leaf if this is already a Leaf.
 function getLeft(t: Tree) -> Tree {
   return match t { Node(_, l, _, _) => l, _ => Leaf };
 }
 
+// Return the right child, or Leaf if this is already a Leaf.
 function getRight(t: Tree) -> Tree {
   return match t { Node(_, _, _, r) => r, _ => Leaf };
 }
 
+// Return the stored value, or 0 for Leaf (sentinel; callers check isLeaf first).
 function getValue(t: Tree) -> Int {
   return match t { Node(_, _, v, _) => v, _ => 0 };
 }
 
+// Return the colour of a node; Leaf is treated as Black.
 function getColor(t: Tree) -> Color {
   return match t { Node(c, _, _, _) => c, _ => Black };
 }
 
+// ── LLRB rotations and colour flip ───────────────────────────────────────
+
+// Rotate left: when the right child is red, pivot it up to restore left-lean.
+// Before: X(col, l, v, Y(rc, rl, rv, rr))
+// After:  Y(rc, X(col, l, v, rl), rv, rr)
 function rotateLeft(t: Tree) -> Tree {
   return match t {
     Node(col, l, v, Node(rc, rl, rv, rr)) =>
@@ -40,6 +86,10 @@ function rotateLeft(t: Tree) -> Tree {
   };
 }
 
+// Rotate right: when the left child and its left child are both red (two in a row),
+// pivot the left child up.
+// Before: X(col, Y(lc, ll, lv, lr), v, r)
+// After:  Y(lc, ll, lv, X(col, lr, v, r))
 function rotateRight(t: Tree) -> Tree {
   return match t {
     Node(col, Node(lc, ll, lv, lr), v, r) =>
@@ -48,6 +98,8 @@ function rotateRight(t: Tree) -> Tree {
   };
 }
 
+// Flip colours: when both children are red, make them black and the parent red.
+// This is how black-height is "pushed up" the tree during insertion.
 function flipColors(t: Tree) -> Tree {
   return match t {
     Node(_, Node(lc, ll, lv, lr), v, Node(rc, rl, rv, rr)) =>
@@ -56,6 +108,10 @@ function flipColors(t: Tree) -> Tree {
   };
 }
 
+// Apply all three LLRB fixup rules in order after every insertion step.
+// Rule 1: right-red child → rotate left (restore left-lean)
+// Rule 2: two consecutive left-reds → rotate right
+// Rule 3: both children red → flip colours (push red upward)
 function balance(t: Tree) -> Tree {
   let t1 =
     if (isRed(getRight(t)) && !isRed(getLeft(t))) { rotateLeft(t) }
@@ -69,16 +125,22 @@ function balance(t: Tree) -> Tree {
   return t3;
 }
 
+// ── Insert ────────────────────────────────────────────────────────────────
+
+// Recursive insert: new nodes enter as Red (they add no black-height).
+// After placing the node, balance() corrects any LLRB violations on the way back up.
+// Uses Comparable<Int>.compare via direct method call to show how the interface is called.
 function insertHelper(t: Tree, x: Int) -> Tree {
   return match t {
     Leaf             => Node(Red, Leaf, x, Leaf),
     Node(c, l, v, r) =>
-      if (x < v)      { balance(Node(c, insertHelper(l, x), v, r)) }
-      else if (x > v) { balance(Node(c, l, v, insertHelper(r, x))) }
-      else            { Node(c, l, v, r) }
+      if (x.compare(v) < 0) { balance(Node(c, insertHelper(l, x), v, r)) }
+      else if (x.compare(v) > 0) { balance(Node(c, l, v, insertHelper(r, x))) }
+      else              { Node(c, l, v, r) }
   };
 }
 
+// Force the root black after insertion — the root is always black by convention.
 function makeBlack(t: Tree) -> Tree {
   return match t {
     Leaf             => Leaf,
@@ -86,24 +148,31 @@ function makeBlack(t: Tree) -> Tree {
   };
 }
 
+// Public insert: insertHelper then make the root black.
 function insert(t: Tree, x: Int) -> Tree {
   return makeBlack(insertHelper(t, x));
 }
 
+// ── Lookup ────────────────────────────────────────────────────────────────
+
+// Standard BST search using Comparable<Int>.compare for direction.
 function member(t: Tree, x: Int) -> Bool {
   return match t {
     Leaf             => false,
     Node(_, l, v, r) =>
-      if (x == v)     { true }
-      else if (x < v) { member(l, x) }
-      else            { member(r, x) }
+      if (x.compare(v) == 0)    { true }
+      else if (x.compare(v) < 0){ member(l, x) }
+      else                       { member(r, x) }
   };
 }
+
+// ── Inspection helpers ────────────────────────────────────────────────────
 
 function isLeaf(t: Tree) -> Bool {
   return match t { Leaf => true, _ => false };
 }
 
+// Minimum value in the tree (leftmost node).
 function treeMin(t: Tree) -> Int {
   return match t {
     Leaf             => 0,
@@ -112,6 +181,7 @@ function treeMin(t: Tree) -> Int {
   };
 }
 
+// Maximum value in the tree (rightmost node).
 function treeMax(t: Tree) -> Int {
   return match t {
     Leaf             => 0,
@@ -120,6 +190,7 @@ function treeMax(t: Tree) -> Int {
   };
 }
 
+// Number of nodes in the tree.
 function treeSize(t: Tree) -> Int {
   return match t {
     Leaf             => 0,
@@ -131,6 +202,7 @@ function maxI(a: Int, b: Int) -> Int {
   return if (a >= b) { a } else { b };
 }
 
+// Total height (longest root-to-leaf path).
 function treeHeight(t: Tree) -> Int {
   return match t {
     Leaf             => 0,
@@ -138,6 +210,24 @@ function treeHeight(t: Tree) -> Int {
   };
 }
 
+// Helper: compute black-height for a non-leaf node given its colour and subtree heights.
+// Returns -1 if the two subtree heights differ (invariant violation).
+function bhNode(c: Color, lh: Int, rh: Int) -> Int {
+  return if (lh < 0 || rh < 0 || lh != rh) { -1 }
+         else { lh + match c { Black => 1, Red => 0 } };
+}
+
+// Black-height: number of black nodes on any root-to-leaf path.
+// Returns -1 if the tree violates the invariant (left and right black-heights differ).
+// A well-formed LLRB always returns a non-negative value.
+function blackHeight(t: Tree) -> Int {
+  return match t {
+    Leaf             => 0,
+    Node(c, l, _, r) => bhNode(c, blackHeight(l), blackHeight(r))
+  };
+}
+
+// Insert all values from an array into the tree, left to right.
 function insertAll(t: Tree, vals: Array<Int>, i: Int) -> Tree {
   return if (i >= arrayLength(vals)) { t }
          else { insertAll(insert(t, vals[i]), vals, i + 1) };
@@ -151,10 +241,11 @@ export interaction main() -> Unit {
   let t = insertAll(Leaf, values, 0);
 
   println("Inserted: 5 3 8 1 4 7 9 2 6 10");
-  println("Size:     " + intToString(treeSize(t)));
-  println("Height:   " + intToString(treeHeight(t)));
-  println("Min:      " + intToString(treeMin(t)));
-  println("Max:      " + intToString(treeMax(t)));
+  println("Size:        " + intToString(treeSize(t)));
+  println("Height:      " + intToString(treeHeight(t)));
+  println("Black-height:" + intToString(blackHeight(t)));
+  println("Min:         " + intToString(treeMin(t)));
+  println("Max:         " + intToString(treeMax(t)));
   println("");
 
   println("Membership checks:");
@@ -167,8 +258,9 @@ export interaction main() -> Unit {
 
   let t2 = insert(insert(insert(t, 11), 12), 0);
   println("After inserting 11, 12, 0:");
-  println("  Size:   " + intToString(treeSize(t2)));
-  println("  Height: " + intToString(treeHeight(t2)));
-  println("  Min:    " + intToString(treeMin(t2)));
-  println("  Max:    " + intToString(treeMax(t2)));
+  println("  Size:        " + intToString(treeSize(t2)));
+  println("  Height:      " + intToString(treeHeight(t2)));
+  println("  Black-height:" + intToString(blackHeight(t2)));
+  println("  Min:         " + intToString(treeMin(t2)));
+  println("  Max:         " + intToString(treeMax(t2)));
 }

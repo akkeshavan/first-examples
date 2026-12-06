@@ -1,10 +1,16 @@
-// Insertion Sort with Sortedness Proof in First
+// Insertion Sort with Sortedness Proof in First.
 // Demonstrates: a provably-correct sorting algorithm using ADTs + axioms.
+//
+// Key idea: SortedList is an ADT whose only public constructor is sortedInsert,
+// which preserves the sorted invariant — the type itself documents the guarantee.
 import "Prelude"
 
+// A sorted linked list. Elements are always in non-decreasing order.
+// Build only through sortedInsert to maintain the invariant.
 type SortedList = SortedNil | SortedCons(Int, SortedList);
 
-// Insert into a sorted list maintaining sortedness.
+// Insert x into an already-sorted list at the right position.
+// If x is smaller than the head it goes at the front; otherwise recurse right.
 function sortedInsert(x: Int, xs: SortedList) -> SortedList {
   return match xs {
     SortedNil          => SortedCons(x, SortedNil()),
@@ -14,6 +20,7 @@ function sortedInsert(x: Int, xs: SortedList) -> SortedList {
   };
 }
 
+// Count the elements in the sorted list (used in length theorems).
 function sortedLength(xs: SortedList) -> Int {
   return match xs {
     SortedNil        => 0,
@@ -21,6 +28,7 @@ function sortedLength(xs: SortedList) -> Int {
   };
 }
 
+// Render the sorted list as space-separated integers for display.
 function sortedToString(xs: SortedList) -> String {
   return match xs {
     SortedNil        => "[]",
@@ -28,10 +36,11 @@ function sortedToString(xs: SortedList) -> String {
   };
 }
 
-// Is the list sorted? (spec predicate, also an axiom subject)
+// Check that every adjacent pair satisfies h <= h2 (runtime spec predicate).
+// The axioms below state this always holds after sortedInsert.
 function isSorted(xs: SortedList) -> Bool {
   return match xs {
-    SortedNil          => true,
+    SortedNil           => true,
     SortedCons(h, rest) => match rest {
       SortedNil          => true,
       SortedCons(h2, _)  => h <= h2 && isSorted(rest)
@@ -39,29 +48,70 @@ function isSorted(xs: SortedList) -> Bool {
   };
 }
 
-// --- Theorems ---
+// Extract the sorted list into a plain Array<Int> in left-to-right order.
+// Useful for passing sorted data to functions that expect arrays.
+function emptyIntArr() -> Array<Int> {
+  let a: Array<Int> = [0];
+  return match deleteAt(a, 0) { Some(b) => b, None => a };
+}
 
-// SortedNil is sorted, singleton is sorted — both need function eval so use axioms.
+function sortedListToArray(xs: SortedList) -> Array<Int> {
+  return stlHelper(xs, emptyIntArr());
+}
+
+function stlHelper(xs: SortedList, acc: Array<Int>) -> Array<Int> {
+  return match xs {
+    SortedNil        => acc,
+    SortedCons(h, t) =>
+      match insertAt(acc, h, arrayLength(acc)) {
+        Some(a) => stlHelper(t, a),
+        None    => stlHelper(t, acc)
+      }
+  };
+}
+
+// ─── Theorems ────────────────────────────────────────────────────────────────
+
+// The empty sorted list satisfies isSorted — vacuously true (no pairs to check).
+// (provable by partial evaluation: isSorted(SortedNil()) unfolds directly to true)
 axiom nil_sorted() -> Eq(isSorted(SortedNil()), true);
+
+// A single-element list is trivially sorted — no adjacent pair to violate order.
+// (provable by partial evaluation)
 axiom singleton_sorted(x: Int) -> Eq(isSorted(SortedCons(x, SortedNil())), true);
 
-// sortedInsert preserves length.
+// Inserting one element increases the length by exactly one.
+// Proof sketch: induct on xs; each branch adds the element exactly once.
 axiom insert_length(x: Int, xs: SortedList) ->
     Eq(sortedLength(sortedInsert(x, xs)), sortedLength(xs) + 1);
 
-// sortedInsert preserves sortedness.
+// If xs is sorted, inserting x produces a sorted list.
+// This is the core correctness property: sortedInsert preserves the invariant.
+// Proof sketch: induct on xs; x<=h case places x at front (trivially sorted);
+// recursive case uses the inductive hypothesis on t.
 axiom insert_sorted(x: Int, xs: SortedList) ->
     Eq(isSorted(xs), true) ->
     Eq(isSorted(sortedInsert(x, xs)), true);
 
 export interaction main() -> Unit {
+  // Build a sorted list by inserting five elements in arbitrary order.
   let xs = sortedInsert(5,
            sortedInsert(1,
            sortedInsert(9,
            sortedInsert(3,
            sortedInsert(7, SortedNil())))));
+
   println("Sorted: " + sortedToString(xs));
   println("Is sorted: " + match isSorted(xs) { true => "yes", false => "no" });
   println("Length: " + intToString(sortedLength(xs)));
+
+  // Extract to Array<Int> and show order is preserved.
+  let arr = sortedListToArray(xs);
+  let n = arrayLength(arr);
+  println("As Array<Int>: [" +
+    intToString(arr[0]) + " " + intToString(arr[1]) + " " +
+    intToString(arr[2]) + " " + intToString(arr[3]) + " " +
+    intToString(arr[4]) + "]");
+
   println("Insertion sort theorems compile.");
 }
