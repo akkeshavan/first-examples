@@ -1,8 +1,13 @@
 // Expression evaluator in First.
-// Demonstrates: recursive ADTs, pattern matching, evaluation.
+// Demonstrates: recursive ADTs, pattern matching, Result<T,E> error propagation.
+//
+// eval returns Result<Int, String> so callers get a human-readable error message
+// (e.g. "division by zero") instead of a bare None.
 import "Prelude"
 
-// Expr ADT: arithmetic expressions
+// Expr: an arithmetic expression tree.
+// Num holds a literal integer; the binary nodes hold two sub-expressions;
+// Neg negates a single sub-expression.
 type Expr =
     Num(Int)
   | Add(Expr, Expr)
@@ -11,47 +16,50 @@ type Expr =
   | Div(Expr, Expr)
   | Neg(Expr);
 
-// Evaluate an Expr to an Option<Int> (None on division by zero).
-function eval(e: Expr) -> Option<Int> {
+// eval: reduce an Expr to an integer, or return an error message.
+// The only error is division by zero inside a Div node.
+// Each binary case evaluates both sub-expressions and propagates any error.
+function eval(e: Expr) -> Result<Int, String> {
   return match e {
-    Num(n)    => Some(n),
+    Num(n)    => Ok(n),
     Neg(a)    => match eval(a) {
-                   Some(v) => Some(0 - v),
-                   None    => None()
+                   Ok(v)  => Ok(0 - v),
+                   Err(e) => Err(e)
                  },
     Add(a, b) => match eval(a) {
-                   None    => None(),
-                   Some(v) => match eval(b) {
-                     None    => None(),
-                     Some(w) => Some(v + w)
+                   Err(e) => Err(e),
+                   Ok(v)  => match eval(b) {
+                     Err(e) => Err(e),
+                     Ok(w)  => Ok(v + w)
                    }
                  },
     Sub(a, b) => match eval(a) {
-                   None    => None(),
-                   Some(v) => match eval(b) {
-                     None    => None(),
-                     Some(w) => Some(v - w)
+                   Err(e) => Err(e),
+                   Ok(v)  => match eval(b) {
+                     Err(e) => Err(e),
+                     Ok(w)  => Ok(v - w)
                    }
                  },
     Mul(a, b) => match eval(a) {
-                   None    => None(),
-                   Some(v) => match eval(b) {
-                     None    => None(),
-                     Some(w) => Some(v * w)
+                   Err(e) => Err(e),
+                   Ok(v)  => match eval(b) {
+                     Err(e) => Err(e),
+                     Ok(w)  => Ok(v * w)
                    }
                  },
     Div(a, b) => match eval(a) {
-                   None    => None(),
-                   Some(v) => match eval(b) {
-                     None    => None(),
-                     Some(0) => None(),
-                     Some(w) => Some(v / w)
+                   Err(e) => Err(e),
+                   Ok(v)  => match eval(b) {
+                     Err(e) => Err(e),
+                     Ok(0)  => Err("division by zero"),
+                     Ok(w)  => Ok(v / w)
                    }
                  }
   };
 }
 
-// Pretty-print an Expr
+// pretty: convert an Expr tree to a human-readable infix string.
+// Binary operators are wrapped in parentheses to make precedence explicit.
 function pretty(e: Expr) -> String {
   return match e {
     Num(n)    => intToString(n),
@@ -63,11 +71,12 @@ function pretty(e: Expr) -> String {
   };
 }
 
+// showResult: format an expression and its evaluated value (or error) as a string.
 function showResult(e: Expr) -> String {
   let expr = pretty(e);
   return match eval(e) {
-    Some(v) => expr + " = " + intToString(v),
-    None    => expr + " = undefined (div by zero)"
+    Ok(v)  => expr + " = " + intToString(v),
+    Err(e) => expr + " = error: " + e
   };
 }
 
@@ -84,7 +93,7 @@ export interaction main() -> Unit {
   let e3 = Neg(Add(Num(5), Num(1)));
   println(showResult(e3));
 
-  // 100 / (10 - 10)  — division by zero
+  // 100 / (10 - 10)  — division by zero produces Err
   let e4 = Div(Num(100), Sub(Num(10), Num(10)));
   println(showResult(e4));
 

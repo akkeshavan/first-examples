@@ -1,22 +1,42 @@
 // Vending machine state machine in First.
-// Demonstrates: ADTs for states and events, pure state transitions.
+// Demonstrates: ADTs for states and events, Cents/PriceCents refinement types,
+// pure state transitions.
+//
+// Cents and PriceCents are refinement types (n > 0) so the compiler rejects
+// zero or negative coin amounts and prices via Z3 at compile time.
 import "Prelude"
 
-// --- States ---
+// Cents: a positive number of cents (e.g. 25, 50, 100).
+// The compiler rejects 0 or negative literals here.
+type Cents = {{ n: Int where n > 0 }};
+
+// PriceCents: the price of a vending-machine item in cents (must be positive).
+type PriceCents = {{ n: Int where n > 0 }};
+
+// State: where the machine currently is in its lifecycle.
+//   Idle        — waiting for the first coin
+//   HasCoin(n)  — a coin has been inserted; n cents are held
+//   Dispensing  — an item is being delivered to the customer
+//   OutOfStock  — no items remain
 type State =
     Idle
-  | HasCoin(Int)      // amount inserted so far (cents)
-  | Dispensing(String) // item being dispensed
+  | HasCoin(Cents)       // total cents inserted so far
+  | Dispensing(String)   // name of item being dispensed
   | OutOfStock;
 
-// --- Events ---
+// Event: an external stimulus the machine must react to.
+//   InsertCoin(n)         — customer inserts n cents
+//   SelectItem(name, price) — customer picks an item by name and price
+//   CancelRefund          — customer cancels and wants their coins back
+//   ItemDelivered         — mechanical arm confirms the item was dispensed
 type Event =
-    InsertCoin(Int)   // insert N cents
-  | SelectItem(String, Int) // select item (name, price)
+    InsertCoin(Cents)
+  | SelectItem(String, PriceCents)
   | CancelRefund
   | ItemDelivered;
 
-// --- Transition ---
+// transition: given the current state and an event, return the next state.
+// This is a pure function — it has no side effects.
 function transition(s: State, e: Event) -> State {
   return match s {
     Idle => match e {
@@ -24,12 +44,12 @@ function transition(s: State, e: Event) -> State {
       _                    => Idle
     },
     HasCoin(total) => match e {
-      InsertCoin(n)        => HasCoin(total + n),
+      InsertCoin(n)           => HasCoin(total + n),
       SelectItem(name, price) =>
         if (total >= price) { Dispensing(name) }
         else                { HasCoin(total) },
-      CancelRefund         => Idle,
-      _                    => HasCoin(total)
+      CancelRefund            => Idle,
+      _                       => HasCoin(total)
     },
     Dispensing(_) => match e {
       ItemDelivered => Idle,
@@ -42,6 +62,7 @@ function transition(s: State, e: Event) -> State {
   };
 }
 
+// stateStr: human-readable label for a State, used in traces.
 function stateStr(s: State) -> String {
   return match s {
     Idle               => "Idle",
@@ -51,15 +72,17 @@ function stateStr(s: State) -> String {
   };
 }
 
+// eventStr: human-readable label for an Event, used in traces.
 function eventStr(e: Event) -> String {
   return match e {
-    InsertCoin(n)          => "InsertCoin(" + intToString(n) + "c)",
+    InsertCoin(n)           => "InsertCoin(" + intToString(n) + "c)",
     SelectItem(name, price) => "Select(" + name + " @" + intToString(price) + "c)",
-    CancelRefund           => "CancelRefund",
-    ItemDelivered          => "ItemDelivered"
+    CancelRefund            => "CancelRefund",
+    ItemDelivered           => "ItemDelivered"
   };
 }
 
+// step: apply one event and print the transition arrow.
 interaction step(s: State, e: Event) -> State {
   let s2 = transition(s, e);
   println(stateStr(s) + " --[" + eventStr(e) + "]--> " + stateStr(s2));

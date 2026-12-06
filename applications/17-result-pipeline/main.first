@@ -2,11 +2,25 @@
 // andThenStr(r, f): if r is Ok(v) call f(v); if r is Err(e) propagate the error.
 // Railway pattern: Ok values thread forward; first Err short-circuits the rest.
 //
+// Role is an ADT so the compiler rules out unknown roles by construction.
+//
 // Note: First's Prelude `andThen` is generic (andThen<T,U,E>) and not emitted
 // as a specialization for user call sites. We define a concrete andThenStr below.
+// Generic helpers (isErr, unwrapOrResult) are used only for Result<String,String>;
+// for Result<Role,String> we pattern-match directly to avoid specialization issues.
 import "Prelude"
 
-// makeErrStr: needed so the Err arm in andThenStr has a fully-typed function call.
+// Role: the three permitted access levels for a registered user.
+// Using an ADT instead of a raw string means the compiler prevents typos
+// like "superuser" — only Admin, Editor, or Viewer can be constructed.
+type Role = Admin | Editor | Viewer;
+
+// roleToStr: convert a Role to its lowercase string representation.
+function roleToStr(r: Role) -> String {
+  return match r { Admin => "admin", Editor => "editor", Viewer => "viewer" };
+}
+
+// makeErrStr: needed so the Err arm in andThenStr has a fully-typed call.
 // (First's type checker requires both Result type params to be determined per arm.)
 function makeErrStr(e: String) -> Result<String, String> {
   return Err(e);
@@ -14,6 +28,7 @@ function makeErrStr(e: String) -> Result<String, String> {
 
 // andThenStr: monadic bind for Result<String, String>.
 // Equivalent to Haskell's (>>=) or Rust's Result::and_then.
+// If r is Ok(v), applies f to v. If r is Err(e), propagates the error unchanged.
 function andThenStr(r: Result<String, String>, f: function(String) -> Result<String, String>) -> Result<String, String> {
   return match r {
     Ok(v)  => f(v),
@@ -21,49 +36,56 @@ function andThenStr(r: Result<String, String>, f: function(String) -> Result<Str
   };
 }
 
-// --- Validators returning Result<String, String> for uniform chaining ---
-
+// validateName: reject empty names; pass through non-empty ones unchanged.
 function validateName(name: String) -> Result<String, String> {
   return if (name == "") { Err("name cannot be empty") } else { Ok(name) };
 }
 
+// validateAge: accept ages 18–120; reject with a message that includes the bad value.
 function validateAge(age: Int) -> Result<String, String> {
   return if (age >= 18 && age <= 120) { Ok(intToString(age)) }
          else { Err("age must be 18-120, got " + intToString(age)) };
 }
 
-function validateRole(role: String) -> Result<String, String> {
-  return if (role == "admin" || role == "editor" || role == "viewer") { Ok(role) }
+// validateRole: parse a role string into the Role ADT, or return an error.
+// Returns Result<Role, String> so callers work with a typed value, not a raw string.
+function validateRole(role: String) -> Result<Role, String> {
+  return if (role == "admin")  { Ok(Admin) }
+         else if (role == "editor") { Ok(Editor) }
+         else if (role == "viewer") { Ok(Viewer) }
          else { Err("unknown role: " + role) };
 }
 
-// Build the final record — explicit return type pins both Result type params.
-function buildRecord(n: String, a: String, r: String) -> Result<String, String> {
-  return Ok("Registered: " + n + " (age " + a + ", " + r + ")");
+// buildRecord: assemble the registration confirmation string.
+// Takes the already-validated name, age string, and Role ADT value.
+function buildRecord(n: String, a: String, r: Role) -> Result<String, String> {
+  return Ok("Registered: " + n + " (age " + a + ", " + roleToStr(r) + ")");
 }
 
-// --- Registration pipeline: railway pattern with isErr short-circuit ---
-// Equivalent to andThenStr(validateName(name), λn.
-//               andThenStr(validateAge(age),  λa.
-//               andThenStr(validateRole(r),   λrole.
-//               buildRecord(n, a, role))))
-// but avoids closure variable capture (a current compiler limitation).
+// --- Registration pipeline: railway pattern with short-circuit ---
+// Each validator runs; the first failure short-circuits the rest.
+// roleR is Result<Role,String> so we pattern-match it directly instead of
+// using the generic isErr/unwrapOrResult (which may not specialize for Role).
 function registerUser(name: String, age: Int, roleStr: String) -> Result<String, String> {
   let nameR = validateName(name);
   let ageR  = validateAge(age);
   let roleR = validateRole(roleStr);
   return if (isErr(nameR)) { nameR }
          else if (isErr(ageR)) { ageR }
-         else if (isErr(roleR)) { roleR }
          else {
-           buildRecord(
-             unwrapOrResult(nameR, ""),
-             unwrapOrResult(ageR,  ""),
-             unwrapOrResult(roleR, "")
-           )
+           match roleR {
+             Err(e) => Err(e),
+             Ok(role) =>
+               buildRecord(
+                 unwrapOrResult(nameR, ""),
+                 unwrapOrResult(ageR,  ""),
+                 role
+               )
+           }
          };
 }
 
+// resultStr: format a Result<String,String> as plain text for display.
 function resultStr(r: Result<String, String>) -> String {
   return match r { Ok(m) => m, Err(e) => "Error: " + e };
 }

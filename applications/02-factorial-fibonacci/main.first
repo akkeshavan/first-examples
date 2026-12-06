@@ -1,12 +1,21 @@
 // Factorial and Fibonacci in First.
-// Demonstrates: recursion, if-else, intToString, for-in loops.
+// Demonstrates: recursion, Nat refinement types, intToString, for-in loops.
+//
+// Both functions take Nat (n >= 0) so the compiler rejects negative inputs at
+// compile time via Z3 — no runtime guard needed.
 import "Prelude"
 
-function factorial(n: Int) -> Int {
+// factorial(n): multiply every integer from 1 to n together.
+// Returns 1 for 0 (the standard empty-product convention).
+// Terminates because the argument strictly decreases toward 1.
+function factorial(n: Nat) -> Int {
   return if (n <= 1) { 1 } else { n * factorial(n - 1) };
 }
 
-function fib(n: Int) -> Int {
+// fib(n): return the nth Fibonacci number (0, 1, 1, 2, 3, 5, 8, …).
+// fib(0) = 0, fib(1) = 1, fib(n) = fib(n-1) + fib(n-2).
+// Terminates because both recursive calls strictly reduce n.
+function fib(n: Nat) -> Int {
   return if (n <= 1) { n } else { fib(n - 1) + fib(n - 2) };
 }
 

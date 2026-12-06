@@ -9,6 +9,10 @@
 // Key insight: modules use only built-in types (Int, String, Bool, Array<Int>)
 // in their interfaces; this is the idiomatic pattern for reusable First modules.
 //
+// Note: monthName uses a runtime bounds check. With Fin<12> (a compile-time
+// bounded index type) the compiler could guarantee no out-of-range access;
+// that upgrade is deferred until the calling site also carries the index type.
+//
 // Compile from the project root:
 //   firstc main.first \
 //     --lib-path /path/to/first/lib \
@@ -24,22 +28,39 @@ import * "src/Math"
 import * "src/Stats"
 import * "src/Format"
 
-// --- Monthly sales data for a small shop ---
-// Each entry is sales units sold in that month (Jan–Dec)
+// salesData: the 12 monthly sales totals (units sold) for a small shop,
+// indexed 0 (January) through 11 (December).
 function salesData() -> Array<Int> {
   return [42, 55, 38, 61, 70, 83, 91, 88, 74, 65, 50, 95];
 }
 
+// monthName: returns the 3-letter month name for index i (0=Jan … 11=Dec),
+// or '???' if i is out of range.
 function monthName(i: Int) -> String {
   let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return if (i >= 0 && i < 12) { months[i] } else { "???" };
 }
 
+// monthNameOpt: same as monthName but returns Some(name) on a valid index
+// and None() if out of range — useful when callers need to distinguish
+// "not found" from a default string.
+function monthNameOpt(i: Int) -> Option<String> {
+  let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return if (i >= 0 && i < 12) { Some(months[i]) } else { None() };
+}
+
+// formatBarRow: build one line of the ASCII bar chart for a given month.
+// v is the value for that month; maxV is the maximum across all months
+// (used to scale the bar width to 20 characters).
 function formatBarRow(month: String, v: Int, maxV: Int) -> String {
   return "  " + month + " | " + barChart(v, maxV, 20) + " " + intToString(v);
 }
 
+// buildBarChart: recursively assemble all 12 bar rows into a single string.
+// data is the full sales array; maxV is the max value for scaling;
+// i is the current month index (starts at 0).
 function buildBarChart(data: Array<Int>, maxV: Int, i: Int) -> String {
   return if (i >= arrayLength(data)) { "" }
          else {
