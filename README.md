@@ -26,7 +26,8 @@ Real programs that demonstrate First's functional programming features.
 | 14 | [first-library](applications/14-first-library/) | reusable `mathlib/` library with sub-modules and a `module.first` entry point |
 | 15 | [refinement-loan](applications/15-refinement-loan/) | refinement types for financial invariants: `Principal`, `AnnualRate`, `LoanTerm` with Z3-verified bounds |
 | 16 | [vec-recommendation](applications/16-vec-recommendation/) | `Vec<Int, n>` dependent types: dot product enforces same-dimension vectors at compile time |
-| 17 | [result-pipeline](applications/17-result-pipeline/) | `Result<T,E>` railway pattern: `andThenStr`, validator chaining, `isErr`/`unwrapOrResult` |
+| 17 | [result-pipeline](applications/17-result-pipeline/) | `Result<T,E>` railway pattern: `andThen` monadic bind, validator chaining, `isErr`/`unwrapOrResult` |
+| 18 | [interaction-fizzbuzz](applications/18-interaction-fizzbuzz/) | `Interaction<T>` as first-class value: deferred I/O, `>>=` composition, `Array<Interaction<Unit>>` run on demand *(requires fir ≥ 0.6.0)* |
 
 ## Theorems
 
