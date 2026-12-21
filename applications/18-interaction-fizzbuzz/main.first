@@ -1,0 +1,116 @@
+// FizzBuzz with Interaction<T> — demonstrates two patterns:
+//
+//   Part A — deferred values and composition:
+//     fizzBuzzLine(n) returns an Interaction<Unit>, not Unit.
+//     The value describes what to print but does nothing until runInteraction runs it.
+//     Two interactions can be composed with >>= before either has executed.
+//
+//   Part B — Array<Interaction<Unit>>:
+//     buildBatch() returns an array of five deferred interactions.
+//     Nothing runs at construction time.  The caller iterates the array and
+//     calls runInteraction on each element when it is ready.
+//
+// Key idea: Interaction<T> is a DATA VALUE you can pass, store, compose and
+// inspect.  Execution is decoupled from construction.
+//
+// Requires: fir >= 0.6.0  (Interaction<T> runtime + Interaction stdlib)
+import * "Prelude"
+import * "Interaction"
+
+// ── Pure logic (no I/O) ────────────────────────────────────────────────────────
+
+// fizzBuzzLabel: purely functional — no effects, fully testable.
+function fizzBuzzLabel(n: Int) -> String {
+    return if (n % 15 == 0) { "FizzBuzz" }
+           else if (n % 3 == 0) { "Fizz" }
+           else if (n % 5 == 0) { "Buzz" }
+           else { intToString(n) };
+}
+
+// ── Part A: Interaction<Unit> as a first-class value ──────────────────────────
+
+// fizzBuzzLine: wraps the pure label in a deferred println.
+// Calling fizzBuzzLine(9) returns an Interaction<Unit> value — it does NOT print.
+function fizzBuzzLine(n: Int) -> Interaction<Unit> {
+    return printlnInteraction(fizzBuzzLabel(n));
+}
+
+// twoLines: composes two fizzBuzzLine values with >>=.
+// Returns one Interaction<Unit> that will print both lines when run.
+// No printing happens here — only the composition is built.
+function twoLines(a: Int, b: Int) -> Interaction<Unit> {
+    return fizzBuzzLine(a)
+        >>= function(ignored: Unit) -> Interaction<Unit> {
+            return fizzBuzzLine(b);
+        };
+}
+
+// ── Part B: Array<Interaction<Unit>> ─────────────────────────────────────────
+
+// buildBatch: returns an array of five deferred fizzBuzz interactions.
+// Array construction is pure — no I/O side effects.
+function buildBatch() -> Array<Interaction<Unit>> {
+    return [
+        fizzBuzzLine(1),
+        fizzBuzzLine(2),
+        fizzBuzzLine(3),
+        fizzBuzzLine(4),
+        fizzBuzzLine(5)
+    ];
+}
+
+// ── Interaction main: the only place effects execute ─────────────────────────
+
+interaction main() -> Unit {
+    // --- A1. Single deferred value -------------------------------------------
+    println("=== A1. Deferred values — nothing printed until runInteraction ===");
+    let m9  = fizzBuzzLine(9);     // Interaction<Unit> created; no output yet
+    let m10 = fizzBuzzLine(10);    // same
+    println("(m9 and m10 constructed — still no output)");
+    runInteraction(m9);             // prints "Fizz"
+    runInteraction(m10);            // prints "Buzz"
+
+    println("");
+
+    // --- A2. Composed interactions -------------------------------------------
+    println("=== A2. Composed interaction — built as one value, run once ===");
+    let pair = twoLines(3, 5);     // Interaction<Unit> for two prints; nothing runs yet
+    println("(pair constructed — no output yet)");
+    runInteraction(pair);           // prints "Fizz" then "Buzz"
+
+    println("");
+
+    // --- A3. Conditional (whenI) ---------------------------------------------
+    println("=== A3. whenI: run only when condition is true ===");
+    runInteraction(whenI(true,  printlnInteraction("milestone! (ran)")));
+    runInteraction(whenI(false, printlnInteraction("you should not see this")));
+    println("(second whenI was silent — correct)");
+
+    println("");
+
+    // --- A4. Run 1..20 -------------------------------------------------------
+    println("=== A4. 1..20 via fizzBuzzLine, run one at a time ===");
+    var i = 1;
+    loop {
+        if (i > 20) { break; } else { };
+        runInteraction(fizzBuzzLine(i));
+        i = i + 1;
+    };
+
+    println("");
+
+    // --- B. Array<Interaction<Unit>>, run on demand --------------------------
+    println("=== B. Array of deferred interactions, run on demand ===");
+    let batch = buildBatch();      // Array<Interaction<Unit>>; nothing has run
+    let n = arrayLength(batch);
+    println("Built " + intToString(n) + " deferred interactions — no output yet");
+    println("Running them now:");
+    var j = 0;
+    loop {
+        if (j >= n) { break; } else { };
+        runInteraction(batch[j]);
+        j = j + 1;
+    };
+
+    return;
+}
