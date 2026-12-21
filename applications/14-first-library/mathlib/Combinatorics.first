@@ -2,7 +2,7 @@
 module mathlib/Combinatorics;
 import "Prelude"
 
-export function factorial(n: {n: Int | n >= 0}) -> Int {
+export function factorial(n: Int) -> Int {
   return if (n <= 1) { 1 }
          else { n * factorial(n - 1) };
 }
@@ -22,18 +22,18 @@ export function lcm(a: Int, b: Int) -> Int {
          else { (a / gcd(a, b)) * b };
 }
 
-export function choose(n: {n: Int | n >= 0}, k: {k: Int | k >= 0}) -> Int {
+export function choose(n: Int, k: Int) -> Int {
   return if (k == 0 || k == n) { 1 }
          else if (k > n) { 0 }
          else { choose(n - 1, k - 1) + choose(n - 1, k) };
 }
 
-export function permutations(n: {n: Int | n >= 0}, k: {k: Int | k >= 0}) -> Int {
+export function permutations(n: Int, k: Int) -> Int {
   return if (k > n) { 0 }
          else { factorial(n) / factorial(n - k) };
 }
 
-export function fibonacci(n: {n: Int | n >= 0}) -> Int {
+export function fibonacci(n: Int) -> Int {
   return if (n <= 1) { n }
          else { fibonacci(n - 1) + fibonacci(n - 2) };
 }
