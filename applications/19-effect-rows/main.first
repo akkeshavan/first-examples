@@ -1,0 +1,40 @@
+// Algebraic Effect Rows — Phase 1 demo
+//
+// Effects are named capability groups.  Annotating an interaction with
+// <EffectName> restricts its body to only that effect's operations.
+// The compiler rejects any "effect leak" at compile time.
+
+// --- Effect declarations ---
+
+effect Console {
+    writeLine(s: String) -> Unit;
+    readLine() -> String;
+}
+
+effect Metrics {
+    increment(counter: String) -> Unit;
+}
+
+// --- Interactions restricted to a single effect ---
+
+// Only Console operations are allowed here.
+interaction<Console> greet(name: String) -> Unit {
+    writeLine("Hello, " + name + "!");
+}
+
+// Only Metrics operations are allowed here.
+interaction<Metrics> countGreeting() -> Unit {
+    increment("greetings");
+}
+
+// Both Console and Metrics allowed.
+interaction<Console, Metrics> greetAndCount(name: String) -> Unit {
+    greet(name);
+    countGreeting();
+}
+
+// No annotation — unrestricted, can call anything (existing behaviour).
+interaction main() -> Unit {
+    greet("World");
+    greetAndCount("First");
+}
