@@ -20,7 +20,7 @@ type Expr =
 
 // Convert an Expr to a fully-parenthesised string.
 // Num(3) → "3"; Add(Num(1),Num(2)) → "(1+2)"; Neg(Num(5)) → "(-5)".
-function format(e: Expr) -> String {
+total function format(e: Expr) -> String {
   return match e {
     Num(n)    => intToString(n),
     Neg(x)    => "(-" + format(x) + ")",

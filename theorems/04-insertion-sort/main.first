@@ -11,7 +11,7 @@ type SortedList = SortedNil | SortedCons(Int, SortedList);
 
 // Insert x into an already-sorted list at the right position.
 // If x is smaller than the head it goes at the front; otherwise recurse right.
-function sortedInsert(x: Int, xs: SortedList) -> SortedList {
+total function sortedInsert(x: Int, xs: SortedList) -> SortedList {
   return match xs {
     SortedNil          => SortedCons(x, SortedNil()),
     SortedCons(h, t)   =>
@@ -21,7 +21,7 @@ function sortedInsert(x: Int, xs: SortedList) -> SortedList {
 }
 
 // Count the elements in the sorted list (used in length theorems).
-function sortedLength(xs: SortedList) -> Int {
+total function sortedLength(xs: SortedList) -> Int {
   return match xs {
     SortedNil        => 0,
     SortedCons(_, t) => 1 + sortedLength(t)

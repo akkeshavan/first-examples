@@ -16,7 +16,7 @@ total function listLength<T>(xs: List<T>) -> Int {
 }
 
 // Concatenate two lists: traverse xs to its end, then attach ys.
-function listAppend<T>(xs: List<T>, ys: List<T>) -> List<T> {
+total function listAppend<T>(xs: List<T>, ys: List<T>) -> List<T> {
   return match xs {
     Nil        => ys,
     Cons(h, t) => Cons(h, listAppend(t, ys))
@@ -24,7 +24,7 @@ function listAppend<T>(xs: List<T>, ys: List<T>) -> List<T> {
 }
 
 // Apply f to every element, preserving the order and count of elements.
-function listMap<T, U>(xs: List<T>, f: function(T) -> U) -> List<U> {
+total function listMap<T, U>(xs: List<T>, f: function(T) -> U) -> List<U> {
   return match xs {
     Nil        => Nil(),
     Cons(h, t) => Cons(f(h), listMap(t, f))
