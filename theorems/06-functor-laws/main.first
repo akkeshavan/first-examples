@@ -13,7 +13,7 @@ import "Prelude"
 type List<T> = Nil | Cons(T, List<T>);
 
 // Apply f to every element of xs, left to right, producing a new list.
-function listMap<T, U>(xs: List<T>, f: function(T) -> U) -> List<U> {
+total function listMap<T, U>(xs: List<T>, f: function(T) -> U) -> List<U> {
   return match xs {
     Nil        => Nil(),
     Cons(h, t) => Cons(f(h), listMap(t, f))

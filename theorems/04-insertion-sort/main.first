@@ -38,7 +38,7 @@ function sortedToString(xs: SortedList) -> String {
 
 // Check that every adjacent pair satisfies h <= h2 (runtime spec predicate).
 // The axioms below state this always holds after sortedInsert.
-function isSorted(xs: SortedList) -> Bool {
+total function isSorted(xs: SortedList) -> Bool {
   return match xs {
     SortedNil           => true,
     SortedCons(h, rest) => match rest {

@@ -8,7 +8,7 @@ import * "Vec"
 type List<T> = Nil | Cons(T, List<T>);
 
 // Count the number of elements in the list by walking from head to tail.
-function listLength<T>(xs: List<T>) -> Int {
+total function listLength<T>(xs: List<T>) -> Int {
   return match xs {
     Nil        => 0,
     Cons(_, t) => 1 + listLength(t)

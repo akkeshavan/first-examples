@@ -31,7 +31,7 @@ function format(e: Expr) -> String {
 
 // Evaluate an Expr to its integer result.
 // eval(Add(Num(2),Num(3))) = 5; eval(Neg(Num(4))) = -4.
-function eval(e: Expr) -> Int {
+total function eval(e: Expr) -> Int {
   return match e {
     Num(n)    => n,
     Neg(x)    => -(eval(x)),
